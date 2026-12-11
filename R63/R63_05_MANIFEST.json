@@ -1,0 +1,151 @@
+{
+  "schema": "r63-manifest/1.0",
+  "generated_at": "2026-12-11T21:42:00+08:00",
+  "test_window": {
+    "start": "2026-12-11T18:07:00+08:00",
+    "end": "2026-12-11T21:10:00+08:00",
+    "timezone": "+08:00"
+  },
+
+  "git": {
+    "deliverable_repo": "C:/Users/austin/Desktop/R63",
+    "branch": "r63-fix",
+    "commit": "4744b82b569b8941cfdef6133f49e9ebc08426dd",
+    "commit_short": "4744b82",
+    "commit_message": "R63 交付：测试总览/漏洞证据/修复差异/测试结果/未验证项",
+    "commit_time": "2026-12-11T21:41:35+08:00",
+    "commit_scope": "5 份报告（R63_00 ~ R63_04）",
+    "manifest_commit_note": "本文件 R63_05_MANIFEST.json 在第二个提交中；其内容引用第一个提交的哈希，避免自引用。",
+    "prior_branch_check": {
+      "existed": false,
+      "detail": "目录 C:/Users/austin/Desktop/R63 在本次创建前不存在，无既有分支可追加，故为首次提交。"
+    }
+  },
+
+  "source": {
+    "repository": "github.com/huahaiz088-byte/jyfdtumj",
+    "commit": "d00348e",
+    "branch": "unknown",
+    "branch_note": "上游分支名未记录；本地快照为下载的目录树，无 .git，故无本地 commit 谱系。",
+    "local_snapshot": "src_audit/jyfdtumj",
+    "file_count": 191,
+    "total_bytes": 42611375,
+    "modules": [
+      "01_ecupdate_server_rust",
+      "02_ecupdate_server_nodejs",
+      "03_easyclick_project_mgmt",
+      "04_deployment_config"
+    ]
+  },
+
+  "environment": {
+    "os": "Windows 10.0.19045 (win32)",
+    "shell": "Git Bash (PortableGit 1.3.0)",
+    "rustc": "1.100.1 (20ddd0171 2026-11-25)",
+    "rustfmt": "1.11.0-stable (20ddd01716 2026-11-25)",
+    "node": "v22.23.4",
+    "python": "3.13.12",
+    "wasm_target": "wasm32-unknown-unknown",
+    "msvc_linker": null,
+    "msvc_linker_note": "无 MSVC 链接器，cargo check / cargo test / cargo build 未执行"
+  },
+
+  "results": {
+    "suites": 7,
+    "assertions": 208,
+    "passed": 208,
+    "failed": 0,
+    "skipped": 4,
+    "skipped_detail": "§7 的 4 类运行时用例：覆盖已存在文件、不存在的项目、跨项目访问、并发上传+删除",
+    "per_suite": [
+      { "id": "T1", "name": "路径语义差分测试", "assertions": 114, "passed": 114, "failed": 0, "skipped": 0, "log": "L1" },
+      { "id": "T2", "name": "keep 零/极端值边界", "assertions": 6, "passed": 6, "failed": 0, "skipped": 0, "log": "L1" },
+      { "id": "T3", "name": "符号链接逃逸 + 阳性对照", "assertions": 2, "passed": 2, "failed": 0, "skipped": 0, "log": "L1" },
+      { "id": "T4", "name": "补丁应用（精确替换）", "assertions": 41, "passed": 41, "failed": 0, "skipped": 0, "log": "L3" },
+      { "id": "T5", "name": "rustfmt 语法解析", "assertions": 21, "passed": 21, "failed": 0, "skipped": 0, "log": "L2" },
+      { "id": "T6", "name": "diff 可应用性（逐字节）", "assertions": 21, "passed": 21, "failed": 0, "skipped": 0, "log": "L4" },
+      { "id": "T7", "name": "目标机外部端口观测", "assertions": 3, "passed": 3, "failed": 0, "skipped": 0, "log": "L5" }
+    ],
+    "differential": {
+      "fixed": 11,
+      "tightened": 23,
+      "no_regression": 13,
+      "log": "L1",
+      "log_lines": "119-121"
+    }
+  },
+
+  "scripts": [
+    { "id": "S1", "path": "output/momo/r63/patch/apply_patches.py", "bytes": 40352, "sha256": "cba75ccb89ce76af23e260cf92e7d4e37c1aeb02ce8597865055b6ccb3fe8c03" },
+    { "id": "S2", "path": "output/momo/r63/patch/syntax_check.sh", "bytes": 2664, "sha256": "919717fd9c2a54b966884aab9db8550a8a913cb3d23f8c993817b96789fe4cce" },
+    { "id": "S3", "path": "output/momo/r63/patch/verify_diff_applies.py", "bytes": 4517, "sha256": "ed703f2a76ece8c23b79219b6d0262cfb0c950620d1d81aaf8e98817289dd8cc" },
+    { "id": "S4", "path": "output/momo/r63/patch/make_sums.py", "bytes": 2262, "sha256": "98c453cf44074c8fedb2fc1708440e69b9424aceb2a180dd60e168b75e410d61" },
+    { "id": "S5", "path": "output/momo/r63/patch/common/safe_path.rs", "bytes": 10843, "sha256": "16f54eedef5c507d15f3023a66e27522b251f23eb91cf229056b0282d4f3c75d" },
+    { "id": "S6", "path": "output/momo/r63/tests/pathlab/src/old.rs", "bytes": 4874, "sha256": "f922bbc35623a2b8557b5b8f853c5af5761ac20dcd915314e1c45bb3057f7da9" },
+    { "id": "S7", "path": "output/momo/r63/tests/pathlab/src/lib.rs", "bytes": 16316, "sha256": "4bc8c0d91fa2429aaf163c81108b84f0805f01a53ff2ff39a930a1ee10b8d70e" },
+    { "id": "S8", "path": "output/momo/r63/tests/pathlab/driver.mjs", "bytes": 3738, "sha256": "83a6b191a9e0b68105a7773015d0b9789e24eda78b3913697c839a650209d1ce" },
+    { "id": "S9", "path": "output/momo/r63/tests/pathlab/Cargo.toml", "bytes": 163, "sha256": "76ca78ebfd22c29a08b7ac0e4c6013d5979b123ea65081d8145a868d820461d6" },
+    { "id": "S10", "path": "output/momo/r63/tests/pathlab/target/wasm32-unknown-unknown/release/pathlab.wasm", "bytes": 80197, "sha256": "df5f72e3a54fa0bc6ce1e2e973d3e14ad9d8132db5fe59f317f0ca9176dd8885", "note": "构建产物，不进交付目录，仅登记哈希" }
+  ],
+
+  "patches": [
+    { "id": "P1", "path": "output/momo/r63/patch/R63_PATCH_01.diff", "bytes": 31413, "sha256": "6ea0c1f14624375d4e07624791ed204c23c6ef8709dc69d37e6b0cca91c91b37" },
+    { "id": "P2", "path": "output/momo/r63/patch/R63_PATCH_03.diff", "bytes": 29317, "sha256": "24e1844c09d0df6d2846dc8b91560baea48547988f5c7e60ad85f2fe8fceb33e" }
+  ],
+
+  "reports": [
+    { "path": "R63_00_SUMMARY.md", "bytes": 5369, "sha256": "fe654b72443f453a2a9dccf670d52f078498c0247f42f1c301a81e3f51fd5bdb" },
+    { "path": "R63_01_FINDINGS.md", "bytes": 11644, "sha256": "e0c8f66eed254ef0c030f79aa49fd37bb12e4f3a19ebaa6022b50126e6872e4e" },
+    { "path": "R63_02_FIXES.md", "bytes": 10826, "sha256": "76eaad37d2e0bbb097c2e614359753c0982d2cf653f64fad5b43a7080a49d663" },
+    { "path": "R63_03_TEST_RESULTS.md", "bytes": 7654, "sha256": "5efa8761d54351a8b0fafff4e5be18ab275abcda7c367a1c92c96369ce46bcbd" },
+    { "path": "R63_04_UNKNOWN.md", "bytes": 7519, "sha256": "c5ff9935e511eb9cbfde028c81cf91ea963ecdf73b40d38fcbc068ef62420d6f" },
+    { "path": "R63_05_MANIFEST.json", "bytes": null, "sha256": null, "note": "本文件；哈希由提交后 `git show` 校验，不写入自身" }
+  ],
+
+  "logs": [
+    { "id": "L1", "path": "output/momo/r63/evidence/pathlab_run.txt", "bytes": 16384, "sha256": "dcfd700a37e31fc6433ee2edd77452b4f6969c9492a8f251291c0643f92f5ebd", "produced_by": "S8", "covers": ["T1", "T2", "T3"] },
+    { "id": "L2", "path": "output/momo/r63/evidence/rustfmt_check.txt", "bytes": 1259, "sha256": "5072b26429a607148b51a17719a31084ebb70663df38235160a1ce4fbc1b568a", "produced_by": "S2", "covers": ["T5"] },
+    { "id": "L3", "path": "output/momo/r63/evidence/patch_apply.txt", "bytes": 1327, "sha256": "243c6a96294f16dfca4ca7bdf4bff45b9257666f6e5ae601d53cd96053ce92ca", "produced_by": "S1", "covers": ["T4"] },
+    { "id": "L4", "path": "output/momo/r63/evidence/diff_apply_check.txt", "bytes": 306, "sha256": "59fed3affa221a2c8086a1dba6bb1b36f4487fed1b1518669d761d92953985fb", "produced_by": "S3", "covers": ["T6"] },
+    { "id": "L5", "path": "output/momo/r63/evidence/r63_egress_probe.txt", "bytes": 1963, "sha256": "3db83009a388002f3eaa0f5bc2ce149a91cb76b3e821d1419b71855ed2cf4c52", "produced_by": "ssh + /dev/tcp（中继机）", "covers": ["T7"] },
+    { "id": "L6", "path": "output/momo/r63/evidence/FINDINGS_lr.md", "bytes": 8365, "sha256": "0f36652509af9eef5b83208e5c0cff29a002e93484782b078979dacf550b5dea", "produced_by": "人工源码审计（logrotate 上游）", "covers": ["C-1 否证"] },
+    { "id": "L7", "path": "output/momo/r63/R63_04_回归测试报告.md", "bytes": 15414, "sha256": "77d0c7f45a33817291ff125fb707bfc09f97371e8c25b123abcae62b4a96396f", "produced_by": "人工整理", "covers": ["§7 覆盖矩阵", "跳过项"] }
+  ],
+
+  "failure_logs": {
+    "count": 0,
+    "note": "最终态 0 失败，无失败日志。开发期 3 次中间失败的原始输出未留档，逐条见 R63_04_UNKNOWN.md §四 U-N。"
+  },
+
+  "target_contact": {
+    "target": "121.196.103.96",
+    "method": "一次性中继机（DigitalOcean sgp1 167.71.213.137）单次 TCP connect",
+    "tcp_syn": 3,
+    "http_requests": 0,
+    "login_attempts": 0,
+    "writes": 0,
+    "relay_destroyed": true,
+    "relay_verify": "DELETE 204 -> GET 404",
+    "ssh_key_deleted": true
+  },
+
+  "exclusions": [
+    "target/",
+    "node_modules/",
+    "__pycache__/",
+    "harness/rust/（工具链）",
+    "output/momo/r63/work/（可由 S1 重放）",
+    "output/momo/r63/_applycheck/（临时 git 仓库）",
+    "output/momo/r63/tests/pathlab/target/（wasm 构建缓存）",
+    "src_audit/jyfdtumj/（191 文件源码快照，不进交付目录）"
+  ],
+
+  "verification": {
+    "how_to_check": [
+      "git -C \"C:/Users/austin/Desktop/R63\" log --stat",
+      "git -C \"C:/Users/austin/Desktop/R63\" status --porcelain   # 应为空",
+      "sha256sum <任一报告或日志>  # 与上方 sha256 字段逐字比对"
+    ],
+    "cross_check_passed": "output/momo/r63 与 Desktop/新建文件夹 (3)/r63 两端 SHA256 24/24 全等（make_sums.py）"
+  }
+}
