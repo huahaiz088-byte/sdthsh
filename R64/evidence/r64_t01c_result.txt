@@ -1,0 +1,7 @@
+== 对照 1：探针文件存在 ==
+CASE|I1 project=../probe2 (存在)|got=200|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/../probe2/latest","force":fal
+== 对照 2：删除探针文件 ==
+CASE|I2 project=../probe2 (已删除)|got=400|{"error":"项目 ../probe2 不存在或配置无效","solution":"请检查版本号格式是否正确","version":"0.0.1"
+== 对照 3：指向系统文件 /etc/hostname（非 json）==
+CASE|I3 project=../../../../etc/hostname|got=400|{"error":"项目 ../../../../etc/hostname 不存在或配置无效","solution":"请检查版本号格式是否正确","v
+DONE

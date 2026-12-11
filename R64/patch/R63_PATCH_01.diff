@@ -1,0 +1,779 @@
+--- /dev/null
++++ b/01_ecupdate_server_rust/src/utils/auth.rs
+@@ -0,0 +1,63 @@
++/*!
++ * EasyClick 更新系统 - 管理接口门禁（R63 新增）
++ *
++ * @description 01 原本 18 个路由全部零认证。下载/检查类接口必须对客户端开放
++ * （客户端不带令牌），但**状态变更类**接口没有任何理由匿名可用。
++ *
++ * 本模块只做一件事：`admin_gate` 对管理类接口做令牌校验。
++ *  - 未配置 `EC_ADMIN_TOKEN` => **默认拒绝**（503），不是默认放行
++ *  - 已配置 => 校验 `Authorization: Bearer <token>` 或 `X-Admin-Token`
++ *
++ * 为什么默认拒绝而不是默认放行：默认放行等于没修。宁可让运维在升级后
++ * 看到 503 并去配一个环境变量，也不要让「忘了配」变成「继续裸奔」。
++ */
++
++use actix_web::{HttpRequest, HttpResponse};
++use serde_json::json;
++
++/// 常量时间比较，避免逐字节提前返回泄漏令牌前缀。
++fn ct_eq(a: &[u8], b: &[u8]) -> bool {
++    if a.len() != b.len() {
++        return false;
++    }
++    let mut diff: u8 = 0;
++    for i in 0..a.len() {
++        diff |= a[i] ^ b[i];
++    }
++    diff == 0
++}
++
++/// 管理接口门禁。`Some(resp)` = 立即返回；`None` = 放行。
++pub fn admin_gate(req: &HttpRequest) -> Option<HttpResponse> {
++    let expect = std::env::var("EC_ADMIN_TOKEN").unwrap_or_default();
++    if expect.is_empty() {
++        return Some(
++            HttpResponse::ServiceUnavailable().json(json!({
++                "error": "管理接口已禁用：未配置 EC_ADMIN_TOKEN",
++                "hint": "设置 EC_ADMIN_TOKEN=<随机串> 后重启服务；/api/check/update 与 /api/download/* 不受影响"
++            })),
++        );
++    }
++
++    let got = req
++        .headers()
++        .get("authorization")
++        .and_then(|v| v.to_str().ok())
++        .map(|v| v.strip_prefix("Bearer ").unwrap_or(v).trim().to_string())
++        .or_else(|| {
++            req.headers()
++                .get("x-admin-token")
++                .and_then(|v| v.to_str().ok())
++                .map(|v| v.trim().to_string())
++        });
++
++    match got {
++        Some(g) if ct_eq(g.as_bytes(), expect.as_bytes()) => None,
++        Some(_) => Some(
++            HttpResponse::Unauthorized().json(json!({"error": "管理令牌无效"})),
++        ),
++        None => Some(
++            HttpResponse::Unauthorized().json(json!({"error": "缺少管理令牌"})),
++        ),
++    }
++}
+--- /dev/null
++++ b/01_ecupdate_server_rust/src/utils/safe_path.rs
+@@ -0,0 +1,313 @@
++/*!
++ * EC Update / EC Project Manager - 统一安全路径模块 (R63 修复)
++ *
++ * @description 所有「外部输入 -> 文件系统路径」必须经过本模块。
++ *  - 单段名字白名单校验（拒绝 `/` `\` `..` 绝对路径 NUL 控制字符）
++ *  - 词法层边界检查（不依赖文件系统）
++ *  - 规范化层边界检查（防符号链接逃逸，canonicalize 结果必须仍在根内）
++ *  - 提供统一的 project/version/file 三类校验入口
++ *
++ * 设计原则：**默认拒绝**。任何一个校验失败都必须返回 Err，不允许 fallback 到
++ * 「原样拼接」。这是与旧实现最大的区别——旧实现是「拼了再说」。
++ */
++
++use std::path::{Component, Path, PathBuf};
++
++/// 路径校验错误。全部为「拒绝」，没有「放行但警告」的档位。
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum PathError {
++    /// 空字符串
++    Empty,
++    /// 超过长度上限
++    TooLong,
++    /// 含白名单外字符（含 `/` `\` NUL 控制字符）
++    IllegalChar,
++    /// 含 `.` / `..` 段或以 `.` 开头
++    DotSegment,
++    /// 含 `..` 子串
++    Traversal,
++    /// 绝对路径（以 `/` 或 `\` 或盘符开头）
++    Absolute,
++    /// 词法层逃出根目录
++    Escape,
++    /// 规范化后逃出根目录（符号链接）
++    SymlinkEscape,
++    /// 目标不存在 / 无法规范化
++    Unresolvable,
++}
++
++impl std::fmt::Display for PathError {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        let s = match self {
++            PathError::Empty => "路径段为空",
++            PathError::TooLong => "路径段超长",
++            PathError::IllegalChar => "路径段含非法字符",
++            PathError::DotSegment => "路径段为 . 或 .. 或以 . 开头",
++            PathError::Traversal => "路径段含 .. 序列",
++            PathError::Absolute => "不允许绝对路径",
++            PathError::Escape => "路径逃出根目录",
++            PathError::SymlinkEscape => "符号链接指向根目录之外",
++            PathError::Unresolvable => "路径无法规范化",
++        };
++        f.write_str(s)
++    }
++}
++
++impl std::error::Error for PathError {}
++
++/// 单段名字的最大长度
++pub const MAX_COMPONENT_LEN: usize = 128;
++/// 版本号最大长度
++pub const MAX_VERSION_LEN: usize = 64;
++
++/// 单段名字白名单：ASCII 字母数字 + `-` `_` `.`
++///
++/// 额外约束（缺一不可）：
++///  - 非空且 <= MAX_COMPONENT_LEN
++///  - 不等于 `.` / `..`
++///  - 不以 `.` 开头（挡住 `.`、`..`、`.hidden`、`....`）
++///  - 不以 `.` 结尾（挡住 `a.`，它会和 `a` 落到同一个 `a.json`）
++///  - 不含 `..` 子串（挡住 `a..b` 这类会在 with_extension 下退化的名字）
++///  - 不含路径分隔符与 NUL
++pub fn validate_component(s: &str) -> Result<&str, PathError> {
++    if s.is_empty() {
++        return Err(PathError::Empty);
++    }
++    if s.len() > MAX_COMPONENT_LEN {
++        return Err(PathError::TooLong);
++    }
++    if s == "." || s == ".." {
++        return Err(PathError::DotSegment);
++    }
++    if s.starts_with('.') || s.ends_with('.') {
++        return Err(PathError::DotSegment);
++    }
++    if s.contains("..") {
++        return Err(PathError::Traversal);
++    }
++    for c in s.chars() {
++        let ok = c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.';
++        if !ok {
++            // 这里同时挡住 '/', '\\', '\0', ':', '*', '?', '"', '<', '>', '|'
++            return Err(PathError::IllegalChar);
++        }
++    }
++    Ok(s)
++}
++
++/// 项目 ID：03 侧由 `Uuid::new_v4()` 生成，形状固定为 8-4-4-4-12 十六进制。
++/// 只接受小写或大写十六进制，长度必须 36。
++pub fn validate_uuid(s: &str) -> Result<&str, PathError> {
++    if s.len() != 36 {
++        return Err(PathError::IllegalChar);
++    }
++    let b = s.as_bytes();
++    for (i, &c) in b.iter().enumerate() {
++        let is_dash_pos = i == 8 || i == 13 || i == 18 || i == 23;
++        if is_dash_pos {
++            if c != b'-' {
++                return Err(PathError::IllegalChar);
++            }
++        } else if !c.is_ascii_hexdigit() {
++            return Err(PathError::IllegalChar);
++        }
++    }
++    Ok(s)
++}
++
++/// 版本号：1~3 段，每段 `[0-9A-Za-z_-]{1,20}`，总长 <= 64。
++///
++/// 与旧实现的差别：旧 `is_semver_version` 只数点号个数，`/data/x.1.2` 能通过；
++/// 新实现逐段校验字符集，任何 `/` `\` `.` 空段都会在第一步被拒绝。
++/// 同时保留 `v1.0.0`、`1.0.0-rc1`、`42` 这些真实在用的形态，避免业务回退。
++pub fn validate_version(s: &str) -> Result<&str, PathError> {
++    if s.is_empty() {
++        return Err(PathError::Empty);
++    }
++    if s.len() > MAX_VERSION_LEN {
++        return Err(PathError::TooLong);
++    }
++    let parts: Vec<&str> = s.split('.').collect();
++    if parts.len() > 3 {
++        return Err(PathError::IllegalChar);
++    }
++    for p in &parts {
++        if p.is_empty() || p.len() > 20 {
++            return Err(PathError::IllegalChar);
++        }
++        if !p
++            .bytes()
++            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
++        {
++            return Err(PathError::IllegalChar);
++        }
++    }
++    Ok(s)
++}
++
++/// 词法层边界检查：`p` 必须是 `root` 的**严格子路径**，且中途的 `..` 不得把深度压回根。
++///
++/// 实现要点：
++/// 1. 先要求 `p` 的前 `root.components().count()` 个组件与 `root` **逐组件相同**。
++///    这一步同时处理绝对根（`/data/.../projects`）与相对根（`projects`）。
++/// 2. 再看剩余部分：只允许 `Normal` / `CurDir`；出现 `ParentDir` 就把深度减一，
++///    减到负数即说明逃出根；出现 `RootDir` / `Prefix` 直接失败
++///    （`base.join("/abs")` 会得到 `/abs`，它的第 2 个组件就不等于根的组件）。
++///
++/// 不用 `Path::starts_with`：它按组件比较，`a/b/../..` 会被误判为在 `a/b` 之下。
++pub fn is_lexically_within(root: &Path, p: &Path) -> bool {
++    let mut root_iter = root.components();
++    let mut p_iter = p.components();
++
++    // 1) 前缀必须逐组件相同
++    for rc in root_iter.by_ref() {
++        match p_iter.next() {
++            Some(pc) if pc == rc => {}
++            _ => return false,
++        }
++    }
++
++    // 2) 剩余部分不得回退到根之上
++    let mut depth: i32 = 0;
++    for c in p_iter {
++        match c {
++            Component::Normal(_) => depth += 1,
++            Component::CurDir => {}
++            Component::ParentDir => {
++                depth -= 1;
++                if depth < 0 {
++                    return false;
++                }
++            }
++            _ => return false,
++        }
++    }
++    depth > 0
++}
++
++/// 规范化函数签名。生产传 `std::fs::canonicalize`，测试可注入假实现。
++pub type Resolver<'a> = &'a dyn Fn(&Path) -> std::io::Result<PathBuf>;
++
++/// 把一个「根 + 若干段」解析为绝对路径，并做两层边界检查。
++///
++/// - 词法层：任何段含 `/` `\` `..` 或整体绝对路径 => 立即拒绝
++/// - 规范化层：`resolve(root)` 与 `resolve(joined)` 都必须成功，且后者必须
++///   以前者为前缀（逐组件），否则说明中间有符号链接把路径带出了根
++pub fn resolve_within(root: &Path, segments: &[&str], resolve: Resolver) -> Result<PathBuf, PathError> {
++    if segments.is_empty() {
++        return Err(PathError::Empty);
++    }
++    for s in segments {
++        validate_component(s)?;
++    }
++
++    let mut joined = root.to_path_buf();
++    for s in segments {
++        joined.push(s);
++    }
++
++    if !is_lexically_within(root, &joined) {
++        return Err(PathError::Escape);
++    }
++
++    let root_real = resolve(root).map_err(|_| PathError::Unresolvable)?;
++    let joined_real = resolve(&joined).map_err(|_| PathError::Unresolvable)?;
++
++    // 逐组件前缀判断：`/a/bc` 不得被 `/a/b` 通过
++    if !component_prefix(&root_real, &joined_real) {
++        return Err(PathError::SymlinkEscape);
++    }
++    Ok(joined_real)
++}
++
++/// 逐组件前缀判断，避免 `starts_with` 的字符串级误判。
++fn component_prefix(root: &Path, target: &Path) -> bool {
++    let mut ri = root.components();
++    for tc in target.components() {
++        match ri.next() {
++            Some(rc) => {
++                if rc != tc {
++                    return false;
++                }
++            }
++            None => return true,
++        }
++    }
++    // target 比 root 短或等长 => 不是严格子路径
++    false
++}
++
++/// 解析「根 + 项目 + 版本 + 后缀」这种固定形状的存储路径。
++///
++/// 与旧实现的差别：旧实现是 `root.join(project).join(format!("{}.iec", version))`，
++/// `join` 遇到绝对路径会丢弃 root；新实现逐段校验，绝对路径在第一步就被拒。
++pub fn storage_path(
++    root: &Path,
++    project: &str,
++    version: &str,
++    suffix: &str,
++    resolve: Resolver,
++) -> Result<PathBuf, PathError> {
++    validate_component(project)?;
++    validate_version(version)?;
++    let file = format!("{}{}", version, suffix);
++    resolve_within(root, &[project, &file], resolve)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn fake_resolve(p: &Path) -> std::io::Result<PathBuf> {
++        // 测试用：只做词法规范化，把 `..` 消掉，不碰真实文件系统
++        let mut out = PathBuf::new();
++        for c in p.components() {
++            match c {
++                Component::ParentDir => {
++                    out.pop();
++                }
++                Component::CurDir => {}
++                other => out.push(other.as_os_str()),
++            }
++        }
++        Ok(out)
++    }
++
++    #[test]
++    fn rejects_absolute_version() {
++        assert_eq!(validate_version("/data/ecupdate-linux/updateEC.1.2"), Err(PathError::IllegalChar));
++    }
++
++    #[test]
++    fn rejects_traversal_component() {
++        assert_eq!(validate_component(".."), Err(PathError::DotSegment));
++        // R64 修正：校验顺序是 Empty -> TooLong -> == "."/".." -> starts_with('.')
++        // -> contains("..") -> 字符集。`../x` 先命中 starts_with('.')，所以是 DotSegment。
++        assert_eq!(validate_component("../x"), Err(PathError::DotSegment));
++        // 不以 '.' 开头、但含 '..' 的串才走到 Traversal 分支
++        assert_eq!(validate_component("a..b"), Err(PathError::Traversal));
++        assert_eq!(validate_component("a/b"), Err(PathError::IllegalChar));
++    }
++
++    #[test]
++    fn accepts_normal_values() {
++        assert!(validate_version("1.0.0").is_ok());
++        assert!(validate_version("42").is_ok());
++        assert!(validate_component("momonew").is_ok());
++        assert!(validate_uuid("123e4567-e89b-12d3-a456-426614174000").is_ok());
++    }
++
++    #[test]
++    fn symlink_escape_is_rejected() {
++        // 注入一个「把 evil 段解析到 /etc」的假 resolver，模拟符号链接
++        let evil = |p: &Path| -> std::io::Result<PathBuf> {
++            if p.to_string_lossy().contains("evil") {
++                Ok(PathBuf::from("/etc/passwd"))
++            } else {
++                fake_resolve(p)
++            }
++        };
++        let r = resolve_within(Path::new("/srv/root"), &["evil"], &evil);
++        assert_eq!(r, Err(PathError::SymlinkEscape));
++    }
++}
+--- a/01_ecupdate_server_rust/src/main.rs
++++ b/01_ecupdate_server_rust/src/main.rs
+@@ -71,11 +71,9 @@
+             .service(web::resource("/api/download/{project}/latest").to(server::download_latest))
+             .service(web::resource("/api/get/log").route(web::get().to(server::get_log)))
+             .service(web::resource("/api/clear/log").route(web::delete().to(server::clear_log)))
+-            .service(
+-                web::resource("/server.log")
+-                    .route(web::get().to(server::get_log))
+-                    .route(web::delete().to(server::clear_log)),
+-            )
++            // R63: 移除 `/server.log` 这个零认证别名。
++            // 旧实现把 GET 与 DELETE 同时挂在它上面，等于「公网可读 + 公网可清空」审计日志。
++            // 日志仍可通过 `/api/get/log` 读取，清空走 `/api/clear/log`。
+             .service(web::resource("/api/project").route(web::delete().to(server::delete_project)))
+             .service(web::resource("/api/version").route(web::delete().to(server::delete_version)))
+             .service(
+--- a/01_ecupdate_server_rust/src/server.rs
++++ b/01_ecupdate_server_rust/src/server.rs
+@@ -205,7 +205,13 @@
+ pub async fn get_projects(
+     _query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let mut projects = Vec::new();
+ 
+     if let Ok(entries) = fs::read_dir(&data.projects_dir) {
+@@ -230,7 +236,13 @@
+ pub async fn get_system_stats(
+     _query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     // 检查缓存，10分钟内不重复计算
+     let now = SystemTime::now()
+         .duration_since(UNIX_EPOCH)
+@@ -448,6 +460,10 @@
+     data: web::Data<AppState>,
+     req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
+     let client_ip = get_client_ip(&req);
+     let start_time = std::time::Instant::now();
+ 
+@@ -968,12 +984,22 @@
+ pub async fn get_versions(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+     };
+ 
++    // R63: 项目名白名单，挡住 `?project=../x` 的配置读取穿越（V-63-13）
++    if crate::utils::safe_path::validate_component(project).is_err() {
++        return HttpResponse::BadRequest().json(json!({"error": "非法的 project 参数"}));
++    }
+     let config_path = data.projects_dir.join(format!("{}.json", project));
+ 
+     let config = match fs::read_to_string(&config_path) {
+@@ -1027,7 +1053,13 @@
+ pub async fn switch_version(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1081,7 +1113,13 @@
+ pub async fn rollback_version(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1111,7 +1149,13 @@
+ pub async fn delete_version(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1195,7 +1239,13 @@
+ pub async fn cleanup_versions(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1262,6 +1312,11 @@
+     data: web::Data<AppState>,
+     req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1323,7 +1378,13 @@
+ pub async fn delete_project(
+     query: web::Query<HashMap<String, String>>,
+     data: web::Data<AppState>,
++    req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
++
+     let project = match query.get("project") {
+         Some(p) => p,
+         None => return HttpResponse::BadRequest().json(json!({"error": "缺少project参数"})),
+@@ -1372,7 +1433,14 @@
+     }
+ }
+ 
+-pub async fn get_log(query: web::Query<HashMap<String, String>>) -> HttpResponse {
++pub async fn get_log(
++    query: web::Query<HashMap<String, String>>,
++    req: actix_web::HttpRequest,
++) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
+     let level_filter = query.get("level").map(|s| s.to_uppercase());
+ 
+     match LOGGER.read_logs(None, None) {
+@@ -1423,7 +1491,11 @@
+     }
+ }
+ 
+-pub async fn clear_log() -> HttpResponse {
++pub async fn clear_log(req: actix_web::HttpRequest) -> HttpResponse {
++    // R63: 管理接口门禁。未配置 EC_ADMIN_TOKEN 时默认拒绝（503），不是默认放行。
++    if let Some(resp) = crate::utils::auth::admin_gate(&req) {
++        return resp;
++    }
+     let _lock = crate::utils::logger::LOG_LOCK.lock().unwrap();
+ 
+     let log_path = match config::AppConfig::load() {
+--- a/01_ecupdate_server_rust/src/storage/download/validator.rs
++++ b/01_ecupdate_server_rust/src/storage/download/validator.rs
+@@ -33,6 +33,11 @@
+     if !projects_base_dir.exists() {
+         return Err(DownloadError::ProjectNotFound);
+     }
++
++    // R63: 项目名白名单。旧实现直接 `format!("{}.json", project)` 拼接，
++    // `?project=../x` 会读到 `projects/../x.json`，未认证任意 `.json` 读取（V-63-13）。
++    crate::utils::safe_path::validate_component(project)
++        .map_err(|_| DownloadError::ProjectNotFound)?;
+ 
+     // 2. 构建配置文件路径
+     let config_file = projects_base_dir.join(format!("{}.json", project));
+@@ -76,6 +81,23 @@
+         PathBuf::from(file_path_str)
+     };
+ 
++    // R63: `file_path` 是配置文件里的元数据，属于不可信输入。
++    // 历史配置可能已被 V-63-09 污染成绝对路径（`/etc/passwd` 之类），
++    // 一旦照单全收，下载接口就变成任意文件读取。这里强制它必须落在存储根内。
++    //
++    // 兼容性处理：老配置里可能存在**相对**的 file_path（相对进程 CWD 解析）。
++    // 绝对路径必须严格落在 projects_dir 内；相对路径只拒绝 `..`，不改变其原有解析方式。
++    let path_ok = if file_path.is_absolute() {
++        crate::utils::safe_path::is_lexically_within(projects_base_dir, &file_path)
++    } else {
++        !file_path
++            .components()
++            .any(|c| matches!(c, std::path::Component::ParentDir))
++    };
++    if !path_ok {
++        return Err(DownloadError::InvalidProjectData);
++    }
++
+     if !file_path.exists() {
+         if let Ok(entries) = std::fs::read_dir(projects_base_dir) {
+             for entry in entries.flatten() {
+@@ -84,7 +106,16 @@
+         }
+         return Err(DownloadError::NotFound);
+     }
+-    let expected_md5 = target_version["md5"].as_str().map(|s| s.to_string());
++    // R63: 字段名对齐 + 缺失即拒绝。
++    // `VersionMeta` 序列化出来的键是 `file_hash`（meta/version.rs:47），
++    // 旧实现读 `["md5"]` ⇒ 恒为 None ⇒ `processor.rs:46` 的整段完整性校验是死代码（V-63-11）。
++    let hash = target_version["file_hash"]
++        .as_str()
++        .or_else(|| target_version["md5"].as_str());
++    let expected_md5 = match hash {
++        Some(h) if h.len() == 32 => Some(h.to_string()),
++        _ => return Err(DownloadError::InvalidProjectData),
++    };
+ 
+     Ok(DownloadValidation {
+         file_path: file_path.to_string_lossy().to_string(),
+--- a/01_ecupdate_server_rust/src/storage/upload/processor.rs
++++ b/01_ecupdate_server_rust/src/storage/upload/processor.rs
+@@ -50,8 +50,15 @@
+ ) -> Result<ProcessResult, UploadError> {
+     let base_dir = projects_dir;
+     let base_url = utils::url::get_base_url(request);
+-    let project = &params.project_name;
+-    let version = &params.version;
++
++    // R63: 在构造任何路径之前先做白名单校验。
++    // 旧实现是 `projects_dir.join(project)` 再 `join(format!("{}.iec", version))`，
++    // 而 `Path::join` 遇到绝对路径会**丢弃前面的累积** —— `version` 传
++    // `/data/ecupdate-linux/updateEC.1.2` 时，落盘路径直接变成那个绝对路径（V-63-09）。
++    let project = crate::utils::safe_path::validate_component(&params.project_name)
++        .map_err(|_| UploadError::InvalidVersion)?;
++    let version = crate::utils::safe_path::validate_version(&params.version)
++        .map_err(|_| UploadError::InvalidVersion)?;
+ 
+     let storage_path = projects_dir.join(project);
+ 
+@@ -83,8 +90,19 @@
+         }
+     }
+ 
++    // R63: 覆盖确认必须发生在任何写盘之前。
++    // 旧实现在 `save_file` + `rename` 之后（原第 125 行）才判 `confirm_replace`，
++    // 于是 409 响应返回时文件**已经被替换**，而元数据里的 `file_hash` 仍是旧值（V-63-08）。
++    if !is_first_upload && !params.confirm_replace {
++        return Err(UploadError::VersionChangeRequiresConfirmation);
++    }
++
+     let file_name = format!("{}.iec", version);
+     let file_path = storage_path.join(&file_name);
++    // R63: 双保险 —— 即使上面两处校验被绕过，也拒绝任何逃出 projects_dir 的路径
++    if !crate::utils::safe_path::is_lexically_within(projects_dir, &file_path) {
++        return Err(UploadError::InvalidVersion);
++    }
+     let temp_path = storage_path.join(format!("{}.tmp", file_name));
+ 
+     FileStorage::save_file(&temp_path, file_content).map_err(|_| UploadError::StorageFull)?;
+@@ -120,10 +138,6 @@
+     };
+     if stored_hash != file_hash {
+         return Err(UploadError::InvalidHash);
+-    }
+-
+-    if !is_first_upload && !params.confirm_replace {
+-        return Err(UploadError::VersionChangeRequiresConfirmation);
+     }
+ 
+     let meta = VersionMeta {
+--- a/01_ecupdate_server_rust/src/storage/upload/validator.rs
++++ b/01_ecupdate_server_rust/src/storage/upload/validator.rs
+@@ -55,14 +55,19 @@
+     }
+ 
+     // 2. 验证项目名称格式
+-    if !VersionMeta::validate_version_format(&params.project_name) {
++    // R63: 旧实现误用了**版本号**校验函数 `validate_version_format`（只允许字母数字和 `.`），
++    // 与它自己的错误文案「只能包含字母数字和_-」矛盾，并且放行了 `..`、`a.`、`alpha.beta`。
++    // 后者会导致 `a` 与 `a.` 落到同一个 `a.json`（V-63-15）。
++    if crate::utils::safe_path::validate_component(&params.project_name).is_err() {
+         return Validation {
+             result: UploadResult::InvalidInput("项目名称只能包含字母数字和_-".to_string()),
+         };
+     }
+ 
+     // 3. 验证版本号格式（自动识别整数或三段式）
+-    let version_valid = is_integer_version(&params.version) || is_semver_version(&params.version);
++    // R63: 旧 `is_semver_version` 只数点号个数（`contains('.') && split('.').count()==3`），
++    // `/data/x.1.2` 完全可以通过。新实现逐段校验字符集。
++    let version_valid = crate::utils::safe_path::validate_version(&params.version).is_ok();
+ 
+     if !version_valid {
+         return Validation {
+--- a/01_ecupdate_server_rust/src/storage/version/manager.rs
++++ b/01_ecupdate_server_rust/src/storage/version/manager.rs
+@@ -407,6 +407,8 @@
+             .iter()
+             .find(|v| v.version == version)
+             .map(|v| self.base_dir.join(&v.file_path))
++            // R63: 配置文件里的 `file_path` 是不可信元数据；绝对路径会让 join 丢弃 base_dir
++            .filter(|p| crate::utils::safe_path::is_lexically_within(&self.base_dir, p))
+             .ok_or_else(|| VersionError::NotFound(version.to_string()))?;
+ 
+         // 检查是否为当前激活版本
+@@ -454,8 +456,15 @@
+             return Err(VersionError::Conflict("请先禁用项目再删除".to_string()));
+         }
+ 
++        // R63: 项目名白名单 + 运行时边界复核。
++        // 旧实现直接 `base_dir.join(&self.project)` 再 `remove_dir_all`，
++        // `project` 含 `/` 时可递归删除任意目录（V-63-14）。
++        crate::utils::safe_path::validate_component(&self.project)
++            .map_err(|e| VersionError::Io(format!("非法项目名: {e}")))?;
+         let project_dir = self.base_dir.join(&self.project);
+-        let _config_file = self.base_dir.join(format!("{}.json", &self.project));
++        if !crate::utils::safe_path::is_lexically_within(&self.base_dir, &project_dir) {
++            return Err(VersionError::Io("项目目录越界，拒绝删除".to_string()));
++        }
+ 
+         // 删除项目目录和配置文件
+         FileStorage::remove(&project_dir)
+@@ -476,6 +485,12 @@
+             .lock()
+             .map_err(|e| VersionError::Io(e.to_string()))?;
+ 
++        // R63: `keep` 下限钳制。
++        // 旧实现把外部传入的 `keep` 直接用于 `keep - 1`：`keep = 0` 时 `usize`
++        // 下溢成 `usize::MAX`，`Vec::swap` 越界 panic；`Cargo.toml` 里
++        // `panic = 'abort'` ⇒ 整个进程 SIGABRT（V-63-10）。
++        let keep = keep.max(1);
++
+         // 加载项目配置
+         let config = ProjectConfig::load(&self.project, &self.base_dir)?;
+         let mut versions = config.versions;
+@@ -493,7 +508,8 @@
+         if let Some(active) = &active_version {
+             if !versions.iter().take(keep).any(|v| &v.version == active) {
+                 if let Some(pos) = versions.iter().position(|v| &v.version == active) {
+-                    if pos >= keep {
++                    // R63: 三重边界检查。即使 keep 已被钳制，这里也不再依赖它。
++                    if pos >= keep && keep >= 1 && keep <= versions.len() && pos < versions.len() {
+                         versions.swap(keep - 1, pos);
+                     }
+                 }
+@@ -511,6 +527,10 @@
+         for version in to_delete {
+             // 删除版本文件
+             let file_path = self.base_dir.join(&version.file_path);
++            // R63: 同 delete_version，拒绝配置里指向根外的绝对路径
++            if !crate::utils::safe_path::is_lexically_within(&self.base_dir, &file_path) {
++                return Err(VersionError::Io("版本文件路径越界，拒绝删除".to_string()));
++            }
+             FileStorage::remove(&file_path).map_err(|e| {
+                 VersionError::Io(format!("删除文件失败: {}: {}", file_path.display(), e))
+             })?;
+--- a/01_ecupdate_server_rust/src/utils/mod.rs
++++ b/01_ecupdate_server_rust/src/utils/mod.rs
+@@ -15,7 +15,9 @@
+  * 本项目遵循MIT开源协议，您可以自由使用、修改和分发本代码，但请保留上述版权信息。
+  */
+ 
++pub mod auth;
+ pub mod logger;
+ pub mod net;
++pub mod safe_path;
+ pub mod system_monitor;
+ pub mod url;

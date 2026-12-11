@@ -1,0 +1,15 @@
+=== cargo test 01 (patched3) ===
+running 5 tests
+test utils::safe_path::tests::accepts_normal_values ... ok
+test utils::safe_path::tests::rejects_absolute_version ... ok
+test utils::safe_path::tests::rejects_traversal_component ... ok
+test utils::safe_path::tests::symlink_escape_is_rejected ... ok
+test storage::download::tests::test_concurrent_downloads ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== cargo test 03 (patched3) ===
+running 4 tests
+test utils::safe_path::tests::rejects_absolute_version ... ok
+test utils::safe_path::tests::accepts_normal_values ... ok
+test utils::safe_path::tests::rejects_traversal_component ... ok
+test utils::safe_path::tests::symlink_escape_is_rejected ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

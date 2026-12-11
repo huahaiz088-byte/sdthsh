@@ -1,0 +1,158 @@
+id              impl  verdict  input
+------------------------------------------------------------------------------------------------
+01-version      old   ACCEPT   "1.0.0"                                 inside -> /data/ecupdate-linux/api/projects/momonew/1.0.0.iec
+01-version      new   ACCEPT   "1.0.0"                                 inside -> /data/ecupdate-linux/api/projects/momonew/1.0.0.iec
+01-version      old   ACCEPT   "42"                                    inside -> /data/ecupdate-linux/api/projects/momonew/42.iec
+01-version      new   ACCEPT   "42"                                    inside -> /data/ecupdate-linux/api/projects/momonew/42.iec
+01-version      old   ACCEPT   "v2.5.70"                               inside -> /data/ecupdate-linux/api/projects/momonew/v2.5.70.iec
+01-version      new   ACCEPT   "v2.5.70"                               inside -> /data/ecupdate-linux/api/projects/momonew/v2.5.70.iec
+01-version      old   ACCEPT   "1.0.0-rc1"                             inside -> /data/ecupdate-linux/api/projects/momonew/1.0.0-rc1.iec
+01-version      new   ACCEPT   "1.0.0-rc1"                             inside -> /data/ecupdate-linux/api/projects/momonew/1.0.0-rc1.iec
+01-version      old   ACCEPT   "/data/ecupdate-linux/updateEC.1.2"     ESCAPE -> /data/ecupdate-linux/updateEC.1.2.iec
+01-version      new   REJECT   "/data/ecupdate-linux/updateEC.1.2"     路径段含非法字符
+01-version      old   REJECT   "/etc/cron.d/x.1.2"                     格式校验拒绝
+01-version      new   REJECT   "/etc/cron.d/x.1.2"                     路径段含非法字符
+01-version      old   ACCEPT   "a/b.c.d"                               inside -> /data/ecupdate-linux/api/projects/momonew/a/b.c.d.iec
+01-version      new   REJECT   "a/b.c.d"                               路径段含非法字符
+01-version      old   ACCEPT   ".."                                    inside -> /data/ecupdate-linux/api/projects/momonew/...iec
+01-version      new   REJECT   ".."                                    路径段含非法字符
+01-version      old   REJECT   "../x.1.2"                              格式校验拒绝
+01-version      new   REJECT   "../x.1.2"                              路径段含非法字符
+01-version      old   REJECT   "1.0.0.0"                               格式校验拒绝
+01-version      new   REJECT   "1.0.0.0"                               路径段含非法字符
+01-version      old   ACCEPT   ""                                      inside -> /data/ecupdate-linux/api/projects/momonew/.iec
+01-version      new   REJECT   ""                                      路径段为空
+01-version      old   ACCEPT   "1.2.3 "                                inside -> /data/ecupdate-linux/api/projects/momonew/1.2.3 .iec
+01-version      new   REJECT   "1.2.3 "                                路径段含非法字符
+01-version      old   ACCEPT   "1..2"                                  inside -> /data/ecupdate-linux/api/projects/momonew/1..2.iec
+01-version      new   REJECT   "1..2"                                  路径段含非法字符
+01-version      old   ACCEPT   "007"                                   inside -> /data/ecupdate-linux/api/projects/momonew/007.iec
+01-version      new   ACCEPT   "007"                                   inside -> /data/ecupdate-linux/api/projects/momonew/007.iec
+03-project-id   old   ACCEPT   "123e4567-e89b-12d3-a456-426614174000"  inside -> projects/123e4567-e89b-12d3-a456-426614174000
+03-project-id   new   ACCEPT   "123e4567-e89b-12d3-a456-426614174000"  UUID 合法
+03-project-id   old   ACCEPT   "/etc"                                  ESCAPE -> /etc
+03-project-id   new   REJECT   "/etc"                                  路径段含非法字符
+03-project-id   old   ACCEPT   "/data/apps/auth_new"                   ESCAPE -> /data/apps/auth_new
+03-project-id   new   REJECT   "/data/apps/auth_new"                   路径段含非法字符
+03-project-id   old   ACCEPT   ".."                                    ESCAPE -> 
+03-project-id   new   REJECT   ".."                                    路径段含非法字符
+03-project-id   old   ACCEPT   "../.."                                 ESCAPE -> 
+03-project-id   new   REJECT   "../.."                                 路径段含非法字符
+03-project-id   old   ACCEPT   "../../data/apps"                       ESCAPE -> data/apps
+03-project-id   new   REJECT   "../../data/apps"                       路径段含非法字符
+03-project-id   old   ACCEPT   "a/../../x"                             ESCAPE -> x
+03-project-id   new   REJECT   "a/../../x"                             路径段含非法字符
+03-project-id   old   ACCEPT   "projects"                              inside -> projects/projects
+03-project-id   new   REJECT   "projects"                              路径段含非法字符
+03-project-id   old   ACCEPT   "123e4567-e89b-12d3-a456-42661417400G"  inside -> projects/123e4567-e89b-12d3-a456-42661417400G
+03-project-id   new   REJECT   "123e4567-e89b-12d3-a456-42661417400G"  路径段含非法字符
+03-project-id   old   ACCEPT   ""                                      ESCAPE -> projects
+03-project-id   new   REJECT   ""                                      路径段含非法字符
+03-project-id   old   ACCEPT   "a%2Fb"                                 inside -> projects/a%2Fb
+03-project-id   new   REJECT   "a%2Fb"                                 路径段含非法字符
+03-project-id   old   ACCEPT   "%2Fetc"                                inside -> projects/%2Fetc
+03-project-id   new   REJECT   "%2Fetc"                                路径段含非法字符
+03-filename     old   ACCEPT   "a.py"                                  inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a.py
+03-filename     new   ACCEPT   "a.py"                                  白名单通过
+03-filename     old   ACCEPT   "payload.sh"                            inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/payload.sh
+03-filename     new   ACCEPT   "payload.sh"                            白名单通过
+03-filename     old   ACCEPT   "../../x"                               ESCAPE -> projects/x
+03-filename     new   REJECT   "../../x"                               路径段为 . 或 .. 或以 . 开头
+03-filename     old   ACCEPT   ".."                                    ESCAPE -> projects/123e4567-e89b-12d3-a456-426614174000
+03-filename     new   REJECT   ".."                                    路径段为 . 或 .. 或以 . 开头
+03-filename     old   ACCEPT   "/etc/passwd"                           ESCAPE -> /etc/passwd
+03-filename     new   REJECT   "/etc/passwd"                           路径段含非法字符
+03-filename     old   ACCEPT   "a b.py"                                inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a b.py
+03-filename     new   REJECT   "a b.py"                                路径段含非法字符
+03-filename     old   ACCEPT   ".hidden"                               inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/.hidden
+03-filename     new   REJECT   ".hidden"                               路径段为 . 或 .. 或以 . 开头
+03-filename     old   ACCEPT   "a..b"                                  inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a..b
+03-filename     new   REJECT   "a..b"                                  路径段含 .. 序列
+03-filename     old   ACCEPT   "a."                                    inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a.
+03-filename     new   REJECT   "a."                                    路径段为 . 或 .. 或以 . 开头
+03-filename     old   ACCEPT   "x.iec"                                 inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/x.iec
+03-filename     new   ACCEPT   "x.iec"                                 白名单通过
+03-filename     old   ACCEPT   "a%2Fb"                                 inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a%2Fb
+03-filename     new   REJECT   "a%2Fb"                                 路径段含非法字符
+03-filename     old   ACCEPT   "%2Fetc%2Fpasswd"                       inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/%2Fetc%2Fpasswd
+03-filename     new   REJECT   "%2Fetc%2Fpasswd"                       路径段含非法字符
+01-config-path  old   ACCEPT   "a"                                     with_extension=/data/ecupdate-linux/api/projects/a.json | format!=/data/ecupdate-linux/api/projects/a.json
+01-config-path  new   ACCEPT   "a"                                     白名单通过
+01-config-path  old   ACCEPT   "a."                                    with_extension=/data/ecupdate-linux/api/projects/a.json | format!=/data/ecupdate-linux/api/projects/a..json
+01-config-path  new   REJECT   "a."                                    路径段为 . 或 .. 或以 . 开头
+01-config-path  old   ACCEPT   "a..b"                                  with_extension=/data/ecupdate-linux/api/projects/a..json | format!=/data/ecupdate-linux/api/projects/a..b.json
+01-config-path  new   REJECT   "a..b"                                  路径段含 .. 序列
+01-config-path  old   ACCEPT   ".."                                    with_extension=/data/ecupdate-linux/api/projects/.. | format!=/data/ecupdate-linux/api/projects/...json
+01-config-path  new   REJECT   ".."                                    路径段为 . 或 .. 或以 . 开头
+01-config-path  old   ACCEPT   "../x"                                  with_extension=/data/ecupdate-linux/api/projects/../x.json | format!=/data/ecupdate-linux/api/projects/../x.json
+01-config-path  new   REJECT   "../x"                                  路径段为 . 或 .. 或以 . 开头
+01-config-path  old   ACCEPT   "momonew"                               with_extension=/data/ecupdate-linux/api/projects/momonew.json | format!=/data/ecupdate-linux/api/projects/momonew.json
+01-config-path  new   ACCEPT   "momonew"                               白名单通过
+01-config-path  old   ACCEPT   "alpha.beta"                            with_extension=/data/ecupdate-linux/api/projects/alpha.json | format!=/data/ecupdate-linux/api/projects/alpha.beta.json
+01-config-path  new   ACCEPT   "alpha.beta"                            白名单通过
+containment     new   ACCEPT   "/data/ecupdate-linux/api/projects/a/b" expect=true got=true root=/data/ecupdate-linux/api/projects
+containment     new   ACCEPT   "/data/ecupdate-linux/api/projects/a/../b"expect=true got=true root=/data/ecupdate-linux/api/projects
+containment     new   REJECT   "/data/ecupdate-linux/api/projects/a/../../b"expect=false got=false root=/data/ecupdate-linux/api/projects
+containment     new   REJECT   "/data/ecupdate-linux/api/projects"     expect=false got=false root=/data/ecupdate-linux/api/projects
+containment     new   REJECT   "/data/ecupdate-linux/updateEC.1.2.iec" expect=false got=false root=/data/ecupdate-linux/api/projects
+containment     new   REJECT   "/data/ecupdate-linux/api/projectsX/a"  expect=false got=false root=/data/ecupdate-linux/api/projects
+containment     new   REJECT   "/etc/passwd"                           expect=false got=false root=/data/ecupdate-linux/api/projects
+containment     new   ACCEPT   "projects/abc"                          expect=true got=true root=projects
+containment     new   ACCEPT   "projects/abc/../def"                   expect=true got=true root=projects
+containment     new   REJECT   "projects/../x"                         expect=false got=false root=projects
+containment     new   REJECT   "projects"                              expect=false got=false root=projects
+containment     new   REJECT   "/etc"                                  expect=false got=false root=projects
+length          old   ACCEPT   "component=200"                         len=200
+length          new   REJECT   "component=200"                         路径段超长 (len=200)
+length          old   ACCEPT   "component=128"                         len=128
+length          new   ACCEPT   "component=128"                         通过 (len=128)
+length          old   ACCEPT   "component=129"                         len=129
+length          new   REJECT   "component=129"                         路径段超长 (len=129)
+length          old   REJECT   "version=100char"                       len=102
+length          new   REJECT   "version=100char"                       路径段超长 (len=102)
+length          old   ACCEPT   "version=64char"                        len=64
+length          new   REJECT   "version=64char"                        路径段含非法字符 (len=64)
+length          old   ACCEPT   "version=65char"                        len=65
+length          new   REJECT   "version=65char"                        路径段超长 (len=65)
+
+==== 差分汇总 ====
+修复项（旧放行且逃逸 -> 新拒绝）: 11
+收紧项（旧放行但未逃逸 -> 新拒绝，需评估业务影响）: 23
+两侧均放行: 13
+
+---- 收紧清单 ----
+  01-version  "a/b.c.d"  old=inside -> /data/ecupdate-linux/api/projects/momonew/a/b.c.d.iec  new=路径段含非法字符
+  01-version  ".."  old=inside -> /data/ecupdate-linux/api/projects/momonew/...iec  new=路径段含非法字符
+  01-version  ""  old=inside -> /data/ecupdate-linux/api/projects/momonew/.iec  new=路径段为空
+  01-version  "1.2.3 "  old=inside -> /data/ecupdate-linux/api/projects/momonew/1.2.3 .iec  new=路径段含非法字符
+  01-version  "1..2"  old=inside -> /data/ecupdate-linux/api/projects/momonew/1..2.iec  new=路径段含非法字符
+  03-project-id  "projects"  old=inside -> projects/projects  new=路径段含非法字符
+  03-project-id  "123e4567-e89b-12d3-a456-42661417400G"  old=inside -> projects/123e4567-e89b-12d3-a456-42661417400G  new=路径段含非法字符
+  03-project-id  "a%2Fb"  old=inside -> projects/a%2Fb  new=路径段含非法字符
+  03-project-id  "%2Fetc"  old=inside -> projects/%2Fetc  new=路径段含非法字符
+  03-filename  "a b.py"  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a b.py  new=路径段含非法字符
+  03-filename  ".hidden"  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/.hidden  new=路径段为 . 或 .. 或以 . 开头
+  03-filename  "a..b"  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a..b  new=路径段含 .. 序列
+  03-filename  "a."  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a.  new=路径段为 . 或 .. 或以 . 开头
+  03-filename  "a%2Fb"  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/a%2Fb  new=路径段含非法字符
+  03-filename  "%2Fetc%2Fpasswd"  old=inside -> projects/123e4567-e89b-12d3-a456-426614174000/resources/%2Fetc%2Fpasswd  new=路径段含非法字符
+  01-config-path  "a."  old=with_extension=/data/ecupdate-linux/api/projects/a.json | format!=/data/ecupdate-linux/api/projects/a..json  new=路径段为 . 或 .. 或以 . 开头
+  01-config-path  "a..b"  old=with_extension=/data/ecupdate-linux/api/projects/a..json | format!=/data/ecupdate-linux/api/projects/a..b.json  new=路径段含 .. 序列
+  01-config-path  ".."  old=with_extension=/data/ecupdate-linux/api/projects/.. | format!=/data/ecupdate-linux/api/projects/...json  new=路径段为 . 或 .. 或以 . 开头
+  01-config-path  "../x"  old=with_extension=/data/ecupdate-linux/api/projects/../x.json | format!=/data/ecupdate-linux/api/projects/../x.json  new=路径段为 . 或 .. 或以 . 开头
+  length  "component=200"  old=len=200  new=路径段超长 (len=200)
+  length  "component=129"  old=len=129  new=路径段超长 (len=129)
+  length  "version=64char"  old=len=64  new=路径段含非法字符 (len=64)
+  length  "version=65char"  old=len=65  new=路径段超长 (len=65)
+
+==== keep=0 对照 ====
+keep=0 pos=2  old=TRAP: RuntimeError  new=OK(no trap)
+keep=1 pos=2  old=OK(no trap)  new=OK(no trap)
+keep=2 pos=0  old=OK(no trap)  new=OK(no trap)
+keep=3 pos=1  old=OK(no trap)  new=OK(no trap)
+keep=4294967295 pos=2  old=OK(no trap)  new=OK(no trap)
+keep=4294967294 pos=0  old=OK(no trap)  new=OK(no trap)
+
+==== 符号链接 ====
+逃逸识别（evil -> /etc/passwd）: PASS
+阳性对照（good 正常解析）    : PASS

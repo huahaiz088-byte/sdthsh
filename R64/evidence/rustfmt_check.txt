@@ -1,0 +1,24 @@
+OK    01_ecupdate_server_rust/src/utils/safe_path.rs
+OK    03_easyclick_project_mgmt/backend/src/utils/safe_path.rs
+OK    03_easyclick_project_mgmt/backend/src/utils/auth.rs
+OK    03_easyclick_project_mgmt/backend/src/utils/mod.rs
+OK    03_easyclick_project_mgmt/backend/src/utils/paths.rs
+OK    03_easyclick_project_mgmt/backend/src/services/project.rs
+OK    03_easyclick_project_mgmt/backend/src/services/resource.rs
+OK    03_easyclick_project_mgmt/backend/src/services/bug.rs
+OK    03_easyclick_project_mgmt/backend/src/services/hot_update.rs
+OK    03_easyclick_project_mgmt/backend/src/handlers/resources.rs
+OK    03_easyclick_project_mgmt/backend/src/handlers/bugs.rs
+OK    03_easyclick_project_mgmt/backend/src/handlers/projects.rs
+OK    03_easyclick_project_mgmt/backend/src/main.rs
+OK    01_ecupdate_server_rust/src/utils/mod.rs
+OK    01_ecupdate_server_rust/src/utils/auth.rs
+OK    01_ecupdate_server_rust/src/storage/upload/processor.rs
+OK    01_ecupdate_server_rust/src/storage/upload/validator.rs
+OK    01_ecupdate_server_rust/src/storage/version/manager.rs
+OK    01_ecupdate_server_rust/src/storage/download/validator.rs
+OK    01_ecupdate_server_rust/src/server.rs
+OK    01_ecupdate_server_rust/src/main.rs
+
+== summary ==
+checked=21 ok=21 fail=0

@@ -1,0 +1,27 @@
+新增文件 4 个:
+  + 01_ecupdate_server_rust/src/utils/safe_path.rs
+  + 01_ecupdate_server_rust/src/utils/auth.rs
+  + 03_easyclick_project_mgmt/backend/src/utils/safe_path.rs
+  + 03_easyclick_project_mgmt/backend/src/utils/auth.rs
+
+修改文件 17 个:
+  M 01_ecupdate_server_rust/src/main.rs
+  M 01_ecupdate_server_rust/src/server.rs
+  M 01_ecupdate_server_rust/src/storage/download/validator.rs
+  M 01_ecupdate_server_rust/src/storage/upload/processor.rs
+  M 01_ecupdate_server_rust/src/storage/upload/validator.rs
+  M 01_ecupdate_server_rust/src/storage/version/manager.rs
+  M 01_ecupdate_server_rust/src/utils/mod.rs
+  M 03_easyclick_project_mgmt/backend/src/handlers/bugs.rs
+  M 03_easyclick_project_mgmt/backend/src/handlers/projects.rs
+  M 03_easyclick_project_mgmt/backend/src/handlers/resources.rs
+  M 03_easyclick_project_mgmt/backend/src/main.rs
+  M 03_easyclick_project_mgmt/backend/src/services/bug.rs
+  M 03_easyclick_project_mgmt/backend/src/services/hot_update.rs
+  M 03_easyclick_project_mgmt/backend/src/services/project.rs
+  M 03_easyclick_project_mgmt/backend/src/services/resource.rs
+  M 03_easyclick_project_mgmt/backend/src/utils/mod.rs
+  M 03_easyclick_project_mgmt/backend/src/utils/paths.rs
+
+替换条目 41 条，全部命中
+diff: R63_PATCH_01.diff / R63_PATCH_03.diff

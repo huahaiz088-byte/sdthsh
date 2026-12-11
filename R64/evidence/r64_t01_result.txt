@@ -1,0 +1,33 @@
+server_pid=22044 listening=15098
+==== A. 管理端点鉴权（V-63-16）====
+CASE|A1 get_projects 无令牌|expect=503|got=401|FAIL|{"error":"缺少管理令牌"}
+CASE|A2 get_projects 错令牌|expect=503|got=401|FAIL|{"error":"管理令牌无效"}
+CASE|A3 get_projects 正确令牌|expect=2xx|got=200|PASS|[]
+CASE|A4 clear_log 无令牌|expect=503|got=401|FAIL|{"error":"缺少管理令牌"}
+CASE|A5 get_versions 无令牌|expect=503|got=401|FAIL|{"error":"缺少管理令牌"}
+CASE|A6 客户端接口 check_update 匿名|expect=2xx|got=400|FAIL|{"error":"项目 demo 不存在或配置无效","solution":"请检查版本号格式是否正确","version":"0.0.1"}
+==== B. 上传路径穿越（V-63-09）====
+CASE|B1 version=../../etc/pwn.1.2|expect=4xx|got=400|PASS|{"error":"版本号格式无效，请使用整数(如1)或三段式(如1.0.0)"}
+CASE|B2 version=/tmp/pwn.1.2|expect=4xx|got=400|PASS|{"error":"版本号格式无效，请使用整数(如1)或三段式(如1.0.0)"}
+B_escape_artifacts=0 (期望 0)
+==== C. 覆盖确认顺序（V-63-08）====
+CASE|C1 首次上传 v1.0.0|expect=2xx|got=200|PASS|{"download_url":"http://127.0.0.1:15098/api/download/demo/latest","md5":"e1faffb3e614e6c2fba74296962386b7","message":"文件上传成功: demo\n版本: 1.0.0","status":"success","version":"1.0.0"}
+CASE|C2 重复上传 v1.0.0 未确认覆盖|expect=409|got=409|PASS|{"existingVersion":"1.0.0","isDowngrade":false,"newVersion":"1.0.0","projectName":"demo","solution":"请添加confirmReplace=true参数确认替换","status":"confirmation_required","versionWarning":"🔄 版本更新：
+CASE|C3 409 后磁盘内容未被替换|expect=e1faffb3e614e6c2fba74296962386b7|got=e1faffb3e614e6c2fba74296962386b7|PASS|before=e1faffb3e614e6c2fba74296962386b7
+==== D. 元数据越界（符号链接/绝对路径 file_path）====
+CASE|D1 下载 link 项目（file_path=/root/secret.txt）|expect=!2xx|got=500|PASS|下载验证失败
+==== E. check_update 项目名穿越（R64 新发现验证）====
+CASE|E1 check_update?project=../probe|expect=OBSERVE|got=400|FAIL|{"error":"项目 ../probe 不存在或配置无效","solution":"请检查版本号格式是否正确","version":"0.0.1"}
+CASE|E2 check_update?project=..%2Fprobe|expect=OBSERVE|got=400|FAIL|{"error":"项目 ../probe 不存在或配置无效","solution":"请检查版本号格式是否正确","version":"0.0.1"}
+==== F. 进程存活 ====
+CASE|F1 进程仍存活|expect=alive|got=alive|PASS|
+==== server stdout 尾部 ====
+[2026-12-11T14:22:16Z ERROR actix_files::files] Specified path is not a directory: "./static"
+[2026-12-11T14:22:16Z ERROR actix_files::files] Specified path is not a directory: "./static"
+SimpleLogger初始化 - 输入路径: api/logs
+SimpleLogger构建的日志路径: api/logs/server.log
+[2026-12-11T14:22:18Z INFO  actix_server::server] SIGTERM received; starting graceful shutdown
+[2026-12-11T14:22:18Z INFO  actix_server::accept] accept thread stopped
+[2026-12-11T14:22:18Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-11T14:22:18Z INFO  actix_server::worker] shutting down idle worker
+DONE

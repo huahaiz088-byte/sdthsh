@@ -1,0 +1,9 @@
+[1] 基线树 CRLF->LF 归一化：63 个文件
+[2] 基线提交：191 个文件
+[3] git apply --check 01: rc=0 
+[4] git apply 01: OK
+[3] git apply --check 03: rc=0 
+[4] git apply 03: OK
+[5] diff-applied=195  work-tree=195
+[6] 补丁触碰文件 21 个；逐字节比对：
+[7] VERDICT: IDENTICAL

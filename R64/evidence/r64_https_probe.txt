@@ -1,0 +1,56 @@
+# R64 · 部署可达性观测（直接端口 vs HTTPS 反代）
+
+- 时间：2026-12-11 22:36 +08
+- vantage：`188.166.179.30`（DigitalOcean sgp1，R64 编译验证机；**非本机出口**）
+- 目标：`121.196.103.96`
+- 请求数：**2 个 HTTPS GET**（控制组 `/`、探针组 `/api/get/projects`），0 个写请求，0 次登录
+
+## 原始输出（会话内逐字捕获）
+
+```
+vantage=188.166.179.30
+--- control: 443 根路径 ---
+code=200 bytes=138 type=text/html
+<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx</cente
+
+--- probe: /api/get/projects ---
+code=404 bytes=146 type=text/html
+<html>
+<head><title>404 Not Found</title></head>
+<body>
+<center><h1>404 Not Found</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+```
+
+命令：
+
+```bash
+curl -k -s -o /tmp/root.html -w "code=%{http_code} bytes=%{size_download} type=%{content_type}\n" -m 10 https://121.196.103.96/
+curl -k -s -o /tmp/api.txt  -w "code=%{http_code} bytes=%{size_download} type=%{content_type}\n" -m 10 https://121.196.103.96/api/get/projects
+```
+
+## 判定
+
+| 通道 | 结论 | 档位 | 依据 |
+|---|---|---|---|
+| 直连 `5098` | **不通** | D | R63 单次 TCP connect：443/80 通、5098 不通（同 vantage 对照） |
+| HTTPS `443` 上 `/api/get/projects` | **没有反代到 01** | **D** | 返回 nginx 自身 404 页（146 B `text/html`），不是 actix 的 JSON 错误体 |
+| HTTPS `443` 上其它路径是否反代到 03 | **未知** | E | 只测了这一条路径，未枚举 |
+
+关键区别：actix 的错误响应是 `application/json`（如 `{"error":"缺少管理令牌"}`），nginx 的 404 是 146 字节 `text/html`。两者的 `Content-Type` 与字节数都不同，所以这条观测能区分「反代到应用」与「nginx 直接 404」。
+
+## 仍未闭合的部分
+
+- 只探了 `/api/get/projects` 一条路径。若 nginx 配的是 `location /api/` 之外的别前缀（例如 `/update/`），本次观测覆盖不到。
+- 未对 `468` / `1214` / `1314` 做任何请求。
+- 未尝试任何认证、上传、写入。
+
+## 与 R63 的关系
+
+R63 只做了 TCP 层（5098 不通），据此下了「不是外部攻击面」的结论。R64 补上了 HTTPS 层的一条实测，结论方向不变但依据更强：**443 上这条 API 路径确实没有反代到 01**。R63 的表述「不能因为 5098 不通就说 API 不可达」是对的批评，本条观测回应了它，但只回应了一条路径。

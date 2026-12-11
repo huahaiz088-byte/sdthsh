@@ -1,0 +1,28 @@
+tables=bugs hot_updates operation_history projects resources 
+server_pid=22655
+==== J. 鉴权覆盖面（V-63-07 / V-63-16 的 03 侧）====
+CASE|J1 GET /api/projects 无令牌|expect=OBSERVE|got=200|OBSERVE|[]
+CASE|J2 GET /api/dashboard 无令牌|expect=OBSERVE|got=200|OBSERVE|{"android_projects":0,"completed_projects":0,"enabled_updates":0,"fixed_bugs":0,"in_progress_projects":0,"ios_projects":0,"maintenance_projects":0,"new_bugs":0,
+CASE|J3 POST /api/projects 无令牌(写)|expect=OBSERVE|got=200|OBSERVE|{"id":"311643a1-5c0f-430f-b2d7-8892351e7290","name":"r64proj","platform":"android","progress":"0","status":"进行","created_at":"2026-12-11 14:25:32"}
+created_project_id=311643a1-5c0f-430f-b2d7-8892351e7290
+CASE|J4 DELETE /api/projects/{uuid} 无令牌|expect=401|got=200|FAIL|{"message":"Project deleted"}
+CASE|J5 DELETE /api/projects/%2Fetc|expect=4xx|got=400|PASS|{"error":"项目 ID 必须是 UUID"}
+CASE|J6 PUT /api/projects/{uuid} 无令牌(写)|expect=OBSERVE|got=500|OBSERVE|{"error":"no rows returned by a query that expected to return at least one row"}
+CASE|J7 DELETE /api/history/xxx 无令牌(写)|expect=OBSERVE|got=200|OBSERVE|{"message":"History record deleted"}
+==== K. 目录删除边界（V-63-01）====
+CASE|K1 DELETE /api/projects/%2Froot%2Fr64_canary|expect=4xx|got=400|PASS|{"error":"项目 ID 必须是 UUID"}
+K_canary=intact
+CASE|K2 DELETE /api/projects/..%2F..%2Froot%2Fr64_canary|expect=4xx|got=400|PASS|{"error":"项目 ID 必须是 UUID"}
+K_canary2=intact
+==== L. 令牌模式（设置 EC_API_TOKEN）====
+CASE|L1 DELETE /api/projects/{uuid} 无令牌|expect=401|got=401|PASS|{"error":"unauthorized"}
+CASE|L2 DELETE /api/projects/{uuid} 带令牌|expect=OBSERVE|got=500|OBSERVE|{"error":"no rows returned by a query that expected to return at least one row"}
+CASE|L3 GET /api/projects 带令牌|expect=OBSERVE|got=200|OBSERVE|[]
+==== 服务端日志尾部 ====
+[2m2026-12-11T14:25:33.028571Z[0m [34mDEBUG[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40060 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/history/xxx[1m}[0m[2m:[0m [2msqlx::query[0m[2m:[0m [3msummary[0m[2m=[0m"BEGIN" [3mdb.statement[0m[2m=[0m"" [3mrows_affected[0m[2m=[0m0 [3mrows_returned[0m[2m=[0m0 [3melapsed[0m[2m=[0m192.85µs [3melapsed_secs[0m[2m=[0m0.00019285
+[2m2026-12-11T14:25:33.029359Z[0m [34mDEBUG[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40060 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/history/xxx[1m}[0m[2m:[0m [2msqlx::query[0m[2m:[0m [3msummary[0m[2m=[0m"DELETE FROM operation_history WHERE …" [3mdb.statement[0m[2m=[0m"\n\nDELETE FROM operation_history WHERE id = ?\n" [3mrows_affected[0m[2m=[0m0 [3mrows_returned[0m[2m=[0m0 [3melapsed[0m[2m=[0m513.59µs [3melapsed_secs[0m[2m=[0m0.00051359
+[2m2026-12-11T14:25:33.029670Z[0m [34mDEBUG[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40060 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/history/xxx[1m}[0m[2m:[0m [2msqlx::query[0m[2m:[0m [3msummary[0m[2m=[0m"COMMIT" [3mdb.statement[0m[2m=[0m"" [3mrows_affected[0m[2m=[0m0 [3mrows_returned[0m[2m=[0m0 [3melapsed[0m[2m=[0m120.303µs [3melapsed_secs[0m[2m=[0m0.000120303
+[2m2026-12-11T14:25:33.029975Z[0m [32m INFO[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40060 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/history/xxx[1m}[0m[2m:[0m [2msalvo_extra::logging[0m[2m:[0m Response [3mstatus[0m[2m=[0m200 OK [3mduration[0m[2m=[0m1.879517ms
+[2m2026-12-11T14:25:33.054081Z[0m [32m INFO[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40070 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/projects/%2Froot%2Fr64_canary[1m}[0m[2m:[0m [2msalvo_extra::logging[0m[2m:[0m Response [3mstatus[0m[2m=[0m400 Bad Request [3mduration[0m[2m=[0m118.079µs
+[2m2026-12-11T14:25:33.077976Z[0m [32m INFO[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:40078 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mDELETE [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/projects/..%2F..%2Froot%2Fr64_canary[1m}[0m[2m:[0m [2msalvo_extra::logging[0m[2m:[0m Response [3mstatus[0m[2m=[0m400 Bad Request [3mduration[0m[2m=[0m124.367µs
+DONE

@@ -1,0 +1,14 @@
+demo.json 存在: yes
+probe2.json 已复制: 698 bytes
+==== G. 未配置 EC_ADMIN_TOKEN 时的默认拒绝 ====
+CASE|G1 无令牌 get_projects|expect=503|got=503|PASS|{"error":"管理接口已禁用：未配置 EC_ADMIN_TOKEN","hint":"设置 EC_ADMIN_TOKEN=<随机串> 后重启服务；/api/check/update 与 /api/download/* �
+CASE|G2 无令牌 clear_log|expect=503|got=503|PASS|{"error":"管理接口已禁用：未配置 EC_ADMIN_TOKEN","hint":"设置 EC_ADMIN_TOKEN=<随机串> 后重启服务；/api/check/update 与 /api/download/* �
+CASE|G3 无令牌 upload|expect=503|got=503|PASS|{"error":"管理接口已禁用：未配置 EC_ADMIN_TOKEN","hint":"设置 EC_ADMIN_TOKEN=<随机串> 后重启服务；/api/check/update 与 /api/download/* �
+CASE|G4 匿名 check_update|expect=!503|got=200|FAIL|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/demo/latest","force":false,"md5":"e1faffb3e614e6c2fba74296962386b7","
+==== H. check_update 项目名穿越（真实配置做探针）====
+CASE|H1 check_update?project=../probe2|expect=OBSERVE|got=200|FAIL|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/../probe2/latest","force":false,"md5":"e1faffb3e614e6c2fba74296962386
+CASE|H2 check_update?project=..%2Fprobe2|expect=OBSERVE|got=200|FAIL|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/../probe2/latest","force":false,"md5":"e1faffb3e614e6c2fba74296962386
+CASE|H3 check_update?project=../projects/demo|expect=OBSERVE|got=200|FAIL|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/../projects/demo/latest","force":false,"md5":"e1faffb3e614e6c2fba7429
+CASE|H4 对照：project=demo|expect=OBSERVE|got=200|FAIL|{"dialog":false,"download_timeout":300,"download_url":"http://127.0.0.1:15098/api/download/demo/latest","force":false,"md5":"e1faffb3e614e6c2fba74296962386b7","
+CASE|H5 download_latest 穿越 ../probe2|expect=OBSERVE|got=404|FAIL|
+DONE
