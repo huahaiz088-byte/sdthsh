@@ -1,0 +1,27 @@
+server_pid=17667 port=15098
+==== A. check_update 项目名穿越 ====
+CASE|A1 project=../probe2 (projects 外有同名文件)|expect=400|got=400|PASS
+CASE|A2 project=..%2Fprobe2|expect=400|got=400|PASS
+CASE|A3 project=probe2 (projects 内合法)|expect=200|got=200|PASS|body={"dialog":false,"download_timeout":30,"download_url":"http://127.0.0.1:15098/api/download/probe2/latest","force":false,"md5":"0123456789abcdef0123456789abcdef",
+CASE|A4 project=../../../../etc/hostname|expect=400|got=400|PASS
+CASE|A5 project=..|expect=400|got=400|PASS
+CASE|A6 project=.hidden|expect=400|got=400|PASS
+==== B. 其余 5 个穿越入口（带令牌，走 VersionManager）====
+CASE|B POST /api/version/switch?project=../probe2|expect=4xx|got=400|PASS
+CASE|B POST /api/version/rollback?project=../probe2|expect=4xx|got=400|PASS
+CASE|B DELETE /api/version?project=../probe2&version=9.9.9|expect=4xx|got=404|PASS
+CASE|B DELETE /api/versions/cleanup?project=../probe2&keep=1|expect=4xx|got=404|PASS
+CASE|B PUT /api/project/status?project=../probe2&enabled=false|expect=4xx|got=404|PASS
+==== C. 鉴权回归（管理端点仍要令牌）====
+CASE|C1 get_projects 无令牌|expect=401|got=401|PASS
+CASE|C2 get_versions 无令牌|expect=401|got=401|PASS
+CASE|C3 get_versions 带令牌|expect=200|got=200|PASS
+==== D. 进程存活 ====
+CASE|D1 alive|PASS
+==== server.out 尾部 ====
+SimpleLogger构建的日志路径: api/logs/server.log
+[2026-12-11T15:57:17Z INFO  actix_server::server] SIGTERM received; starting graceful shutdown
+[2026-12-11T15:57:17Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-11T15:57:17Z INFO  actix_server::accept] accept thread stopped
+[2026-12-11T15:57:17Z INFO  actix_server::worker] shutting down idle worker
+DONE

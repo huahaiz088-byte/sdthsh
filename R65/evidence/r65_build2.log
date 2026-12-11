@@ -1,0 +1,537 @@
+===== cargo check [check-01] =====
+    Checking updateEC v0.1.0 (/root/patch-01)
+warning: unused import: `Instant`
+  --> src/utils/system_monitor.rs:69:31
+   |
+69 |     use std::time::{Duration, Instant};
+   |                               ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated function `validate_version_format` is never used
+   --> src/storage/meta/version.rs:101:12
+    |
+ 89 | impl VersionMeta {
+    | ---------------- associated function in this implementation
+...
+101 |     pub fn validate_version_format(version: &str) -> bool {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_integer_version` is never used
+  --> src/storage/upload/validator.rs:39:4
+   |
+39 | fn is_integer_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `is_semver_version` is never used
+  --> src/storage/upload/validator.rs:44:4
+   |
+44 | fn is_semver_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^
+
+warning: variants `Absolute`, `Escape`, `SymlinkEscape`, and `Unresolvable` are never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variants in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+31 |     /// 词法层逃出根目录
+32 |     Escape,
+   |     ^^^^^^
+33 |     /// 规范化后逃出根目录（符号链接）
+34 |     SymlinkEscape,
+   |     ^^^^^^^^^^^^^
+35 |     /// 目标不存在 / 无法规范化
+36 |     Unresolvable,
+   |     ^^^^^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `validate_uuid` is never used
+   --> src/utils/safe_path.rs:100:8
+    |
+100 | pub fn validate_uuid(s: &str) -> Result<&str, PathError> {
+    |        ^^^^^^^^^^^^^
+
+warning: type alias `Resolver` is never used
+   --> src/utils/safe_path.rs:189:10
+    |
+189 | pub type Resolver<'a> = &'a dyn Fn(&Path) -> std::io::Result<PathBuf>;
+    |          ^^^^^^^^
+
+warning: function `resolve_within` is never used
+   --> src/utils/safe_path.rs:196:8
+    |
+196 | pub fn resolve_within(root: &Path, segments: &[&str], resolve: Resolver) -> Result<PathBuf, PathError> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `component_prefix` is never used
+   --> src/utils/safe_path.rs:224:4
+    |
+224 | fn component_prefix(root: &Path, target: &Path) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `updateEC` (bin "updateEC") generated 10 warnings (run `cargo fix --bin "updateEC" -p updateEC` to apply 1 suggestion)
+warning: unused dependency `actix-cors`
+  --> Cargo.toml:40:1
+   |
+40 | actix-cors = "0.7.1"
+   | ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `actix-cors`
+warning: unused dependency `dirs`
+  --> Cargo.toml:37:1
+   |
+37 | dirs = "6.0.0"
+   | ^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `dirs`
+warning: unused dependency `fs2`
+  --> Cargo.toml:31:1
+   |
+31 | fs2 = "0.4.3"
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `fs2`
+warning: unused dependency `itertools`
+  --> Cargo.toml:29:1
+   |
+29 | itertools = "0.12"
+   | ^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `itertools`
+warning: unused dependency `sha2`
+  --> Cargo.toml:39:1
+   |
+39 | sha2 = "0.10.9"
+   | ^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sha2`
+warning: unused dependency `sysinfo`
+  --> Cargo.toml:28:1
+   |
+28 | sysinfo = "0.30.13"
+   | ^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sysinfo`
+warning: `updateEC` (manifest) generated 6 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.47s
+RESULT[check-01] rc=0
+===== cargo check [check-03] =====
+    Checking ec_project_manager_backend v0.1.0 (/root/patch-03)
+warning: associated function `ensure_parent_within_root` is never used
+  --> src/utils/paths.rs:78:12
+   |
+16 | impl ProjectPaths {
+   | ----------------- associated function in this implementation
+...
+78 |     pub fn ensure_parent_within_root(p: &Path) -> Result<PathBuf, PathError> {
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Absolute` is never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variant in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: constant `MAX_VERSION_LEN` is never used
+  --> src/utils/safe_path.rs:61:11
+   |
+61 | pub const MAX_VERSION_LEN: usize = 64;
+   |           ^^^^^^^^^^^^^^^
+
+warning: function `validate_version` is never used
+   --> src/utils/safe_path.rs:123:8
+    |
+123 | pub fn validate_version(s: &str) -> Result<&str, PathError> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: type alias `Resolver` is never used
+   --> src/utils/safe_path.rs:189:10
+    |
+189 | pub type Resolver<'a> = &'a dyn Fn(&Path) -> std::io::Result<PathBuf>;
+    |          ^^^^^^^^
+
+warning: function `resolve_within` is never used
+   --> src/utils/safe_path.rs:196:8
+    |
+196 | pub fn resolve_within(root: &Path, segments: &[&str], resolve: Resolver) -> Result<PathBuf, PathError> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `component_prefix` is never used
+   --> src/utils/safe_path.rs:224:4
+    |
+224 | fn component_prefix(root: &Path, target: &Path) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `ec_project_manager_backend` (bin "ec_project_manager_backend") generated 8 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.23s
+RESULT[check-03] rc=0
+===== cargo test [test-01] =====
+   Compiling updateEC v0.1.0 (/root/patch-01)
+warning: unused import: `Instant`
+  --> src/utils/system_monitor.rs:69:31
+   |
+69 |     use std::time::{Duration, Instant};
+   |                               ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated function `validate_version_format` is never used
+   --> src/storage/meta/version.rs:101:12
+    |
+ 89 | impl VersionMeta {
+    | ---------------- associated function in this implementation
+...
+101 |     pub fn validate_version_format(version: &str) -> bool {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_integer_version` is never used
+  --> src/storage/upload/validator.rs:39:4
+   |
+39 | fn is_integer_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `is_semver_version` is never used
+  --> src/storage/upload/validator.rs:44:4
+   |
+44 | fn is_semver_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^
+
+warning: variant `Absolute` is never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variant in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `updateEC` (bin "updateEC" test) generated 6 warnings (run `cargo fix --bin "updateEC" -p updateEC --tests` to apply 1 suggestion)
+warning: unused dependency `actix-cors`
+  --> Cargo.toml:40:1
+   |
+40 | actix-cors = "0.7.1"
+   | ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `actix-cors`
+warning: unused dependency `dirs`
+  --> Cargo.toml:37:1
+   |
+37 | dirs = "6.0.0"
+   | ^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `dirs`
+warning: unused dependency `fs2`
+  --> Cargo.toml:31:1
+   |
+31 | fs2 = "0.4.3"
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `fs2`
+warning: unused dependency `itertools`
+  --> Cargo.toml:29:1
+   |
+29 | itertools = "0.12"
+   | ^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `itertools`
+warning: unused dependency `sha2`
+  --> Cargo.toml:39:1
+   |
+39 | sha2 = "0.10.9"
+   | ^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sha2`
+warning: unused dependency `sysinfo`
+  --> Cargo.toml:28:1
+   |
+28 | sysinfo = "0.30.13"
+   | ^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sysinfo`
+warning: `updateEC` (manifest) generated 6 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.42s
+     Running unittests src/main.rs (target/debug/build/updateEC/d612b7b7b86d7bca/out/updateEC-d612b7b7b86d7bca)
+
+running 5 tests
+test storage::download::tests::test_concurrent_downloads ... ok
+test utils::safe_path::tests::accepts_normal_values ... ok
+test utils::safe_path::tests::rejects_absolute_version ... ok
+test utils::safe_path::tests::rejects_traversal_component ... ok
+test utils::safe_path::tests::symlink_escape_is_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+RESULT[test-01] rc=0
+===== cargo test [test-03] =====
+   Compiling ec_project_manager_backend v0.1.0 (/root/patch-03)
+warning: associated function `ensure_parent_within_root` is never used
+  --> src/utils/paths.rs:78:12
+   |
+16 | impl ProjectPaths {
+   | ----------------- associated function in this implementation
+...
+78 |     pub fn ensure_parent_within_root(p: &Path) -> Result<PathBuf, PathError> {
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Absolute` is never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variant in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `ec_project_manager_backend` (bin "ec_project_manager_backend" test) generated 3 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.33s
+     Running unittests src/main.rs (target/debug/build/ec_project_manager_backend/7196c91e521b3e9d/out/ec_project_manager_backend-7196c91e521b3e9d)
+
+running 4 tests
+test utils::safe_path::tests::accepts_normal_values ... ok
+test utils::safe_path::tests::rejects_absolute_version ... ok
+test utils::safe_path::tests::rejects_traversal_component ... ok
+test utils::safe_path::tests::symlink_escape_is_rejected ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+RESULT[test-03] rc=0
+===== cargo build [build-01] =====
+   Compiling updateEC v0.1.0 (/root/patch-01)
+warning: unused import: `Instant`
+  --> src/utils/system_monitor.rs:69:31
+   |
+69 |     use std::time::{Duration, Instant};
+   |                               ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated function `validate_version_format` is never used
+   --> src/storage/meta/version.rs:101:12
+    |
+ 89 | impl VersionMeta {
+    | ---------------- associated function in this implementation
+...
+101 |     pub fn validate_version_format(version: &str) -> bool {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_integer_version` is never used
+  --> src/storage/upload/validator.rs:39:4
+   |
+39 | fn is_integer_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `is_semver_version` is never used
+  --> src/storage/upload/validator.rs:44:4
+   |
+44 | fn is_semver_version(version: &str) -> bool {
+   |    ^^^^^^^^^^^^^^^^^
+
+warning: variants `Absolute`, `Escape`, `SymlinkEscape`, and `Unresolvable` are never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variants in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+31 |     /// 词法层逃出根目录
+32 |     Escape,
+   |     ^^^^^^
+33 |     /// 规范化后逃出根目录（符号链接）
+34 |     SymlinkEscape,
+   |     ^^^^^^^^^^^^^
+35 |     /// 目标不存在 / 无法规范化
+36 |     Unresolvable,
+   |     ^^^^^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `validate_uuid` is never used
+   --> src/utils/safe_path.rs:100:8
+    |
+100 | pub fn validate_uuid(s: &str) -> Result<&str, PathError> {
+    |        ^^^^^^^^^^^^^
+
+warning: type alias `Resolver` is never used
+   --> src/utils/safe_path.rs:189:10
+    |
+189 | pub type Resolver<'a> = &'a dyn Fn(&Path) -> std::io::Result<PathBuf>;
+    |          ^^^^^^^^
+
+warning: function `resolve_within` is never used
+   --> src/utils/safe_path.rs:196:8
+    |
+196 | pub fn resolve_within(root: &Path, segments: &[&str], resolve: Resolver) -> Result<PathBuf, PathError> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `component_prefix` is never used
+   --> src/utils/safe_path.rs:224:4
+    |
+224 | fn component_prefix(root: &Path, target: &Path) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `updateEC` (bin "updateEC") generated 10 warnings (run `cargo fix --bin "updateEC" -p updateEC` to apply 1 suggestion)
+warning: unused dependency `actix-cors`
+  --> Cargo.toml:40:1
+   |
+40 | actix-cors = "0.7.1"
+   | ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `actix-cors`
+warning: unused dependency `dirs`
+  --> Cargo.toml:37:1
+   |
+37 | dirs = "6.0.0"
+   | ^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `dirs`
+warning: unused dependency `fs2`
+  --> Cargo.toml:31:1
+   |
+31 | fs2 = "0.4.3"
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `fs2`
+warning: unused dependency `itertools`
+  --> Cargo.toml:29:1
+   |
+29 | itertools = "0.12"
+   | ^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `itertools`
+warning: unused dependency `sha2`
+  --> Cargo.toml:39:1
+   |
+39 | sha2 = "0.10.9"
+   | ^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sha2`
+warning: unused dependency `sysinfo`
+  --> Cargo.toml:28:1
+   |
+28 | sysinfo = "0.30.13"
+   | ^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `sysinfo`
+warning: `updateEC` (manifest) generated 6 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.53s
+RESULT[build-01] rc=0
+===== cargo build [build-03] =====
+   Compiling ec_project_manager_backend v0.1.0 (/root/patch-03)
+warning: associated function `ensure_parent_within_root` is never used
+  --> src/utils/paths.rs:78:12
+   |
+16 | impl ProjectPaths {
+   | ----------------- associated function in this implementation
+...
+78 |     pub fn ensure_parent_within_root(p: &Path) -> Result<PathBuf, PathError> {
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Absolute` is never constructed
+  --> src/utils/safe_path.rs:30:5
+   |
+18 | pub enum PathError {
+   |          --------- variant in this enum
+...
+30 |     Absolute,
+   |     ^^^^^^^^
+   |
+   = note: `PathError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: constant `MAX_VERSION_LEN` is never used
+  --> src/utils/safe_path.rs:61:11
+   |
+61 | pub const MAX_VERSION_LEN: usize = 64;
+   |           ^^^^^^^^^^^^^^^
+
+warning: function `validate_version` is never used
+   --> src/utils/safe_path.rs:123:8
+    |
+123 | pub fn validate_version(s: &str) -> Result<&str, PathError> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: type alias `Resolver` is never used
+   --> src/utils/safe_path.rs:189:10
+    |
+189 | pub type Resolver<'a> = &'a dyn Fn(&Path) -> std::io::Result<PathBuf>;
+    |          ^^^^^^^^
+
+warning: function `resolve_within` is never used
+   --> src/utils/safe_path.rs:196:8
+    |
+196 | pub fn resolve_within(root: &Path, segments: &[&str], resolve: Resolver) -> Result<PathBuf, PathError> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `component_prefix` is never used
+   --> src/utils/safe_path.rs:224:4
+    |
+224 | fn component_prefix(root: &Path, target: &Path) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `storage_path` is never used
+   --> src/utils/safe_path.rs:244:8
+    |
+244 | pub fn storage_path(
+    |        ^^^^^^^^^^^^
+
+warning: `ec_project_manager_backend` (bin "ec_project_manager_backend") generated 8 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 35.25s
+RESULT[build-03] rc=0

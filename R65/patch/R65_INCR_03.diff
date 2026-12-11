@@ -1,0 +1,111 @@
+diff --git a/03_easyclick_project_mgmt/backend/src/main.rs b/03_easyclick_project_mgmt/backend/src/main.rs
+index 8dd866c..2c148d0 100644
+--- a/03_easyclick_project_mgmt/backend/src/main.rs
++++ b/03_easyclick_project_mgmt/backend/src/main.rs
+@@ -35,6 +35,40 @@ use salvo::Service;
+ use tracing_appender::rolling;
+ use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt};
+ 
++/// R65: 统一鉴权中间件。
++///
++/// R63 只把 `token_ok` 接进了 **2 个** handler（`delete_project`、`upload_resources`），
++/// 剩下 **27 个**在配置了 `EC_API_TOKEN` 之后仍然匿名可调 —— 包括建项目、改项目、
++/// 删历史记录、删 Bug、删热更文件、传热更包。逐个补 27 处既容易漏，也挡不住未来
++/// 新增的路由。
++///
++/// 改成挂在 `api` 路由上的 hoop：一处改动覆盖全部 29 个 handler，新加的路由
++/// **默认就在保护圈内**（fail-closed）。和 01 侧把校验塞进 `ProjectConfig::config_path`
++/// 是同一个思路 —— 校验写在汇点上，不写在每个调用方。
++///
++/// 放行规则（按顺序）：
++///  1. `EC_API_TOKEN` 未配置 => `token_ok` 恒真（此时 main 已强制只监听 127.0.0.1）
++///  2. `EC_ALLOW_ANONYMOUS_READ=1` => 放行 GET / HEAD / OPTIONS
++///  3. 其余一律要求令牌
++#[handler]
++async fn auth_hoop(req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
++    let method = req.method().clone();
++    let is_read = method == Method::GET || method == Method::HEAD || method == Method::OPTIONS;
++    let allow_read = std::env::var("EC_ALLOW_ANONYMOUS_READ")
++        .map(|v| v == "1")
++        .unwrap_or(false);
++
++    if (is_read && allow_read) || crate::utils::auth::token_ok(req) {
++        ctrl.call_next(req, depot, res).await;
++        return;
++    }
++
++    tracing::warn!("拒绝未授权请求: {} {}", method, req.uri().path());
++    res.status_code(StatusCode::UNAUTHORIZED);
++    res.render(Json(serde_json::json!({ "error": "unauthorized" })));
++    ctrl.skip_rest();
++}
++
+ #[tokio::main]
+ async fn main() {
+     dotenv::dotenv().ok();
+@@ -57,17 +91,60 @@ async fn main() {
+ 
+     db::init_pool().await;
+ 
+-    let cors = Cors::new()
+-        .allow_origin("*")
+-        .allow_methods(vec![Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+-        .allow_headers(vec!["*"])
+-        .into_handler();
++    // R65: CORS 白名单化。R63 一行都没动 `allow_origin("*")`。
++    //
++    // CORS 全开本身不等于绕过服务端鉴权，但它让「任意站点用受害者浏览器打这套 API」
++    // 成为可能 —— 一旦浏览器里存了令牌（localStorage），这就是一条直通车道。
++    // 默认策略：没配令牌（回环模式）保持 `*` 不影响本地前端；配了令牌则**不放开跨域**，
++    // 需要跨域时显式给 `EC_CORS_ORIGINS`（逗号分隔）。
++    let cors = {
++        let token_set = std::env::var("EC_API_TOKEN")
++            .map(|v| !v.is_empty())
++            .unwrap_or(false);
++        let origins: Vec<String> = std::env::var("EC_CORS_ORIGINS")
++            .unwrap_or_default()
++            .split(',')
++            .map(|s| s.trim().to_string())
++            .filter(|s| !s.is_empty())
++            .collect();
++
++        let base = Cors::new()
++            .allow_methods(vec![Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
++            .allow_headers(vec!["*"]);
++
++        if !origins.is_empty() {
++            let mut hv: Vec<salvo::http::header::HeaderValue> = Vec::new();
++            for o in &origins {
++                match salvo::http::header::HeaderValue::from_str(o) {
++                    Ok(v) => hv.push(v),
++                    Err(_) => tracing::warn!("忽略非法的 CORS origin: {}", o),
++                }
++            }
++            if hv.is_empty() {
++                tracing::warn!("EC_CORS_ORIGINS 全部非法，按不放开跨域处理");
++                base.into_handler()
++            } else {
++                tracing::info!("CORS 白名单: {:?}", origins);
++                base.allow_origin(salvo::cors::AllowOrigin::list(hv)).into_handler()
++            }
++        } else if token_set {
++            tracing::warn!(
++                "已配置 EC_API_TOKEN 但未设置 EC_CORS_ORIGINS：不放开跨域。\
++                 需要跨域时设置 EC_CORS_ORIGINS=https://your.ui.example"
++            );
++            base.into_handler()
++        } else {
++            base.allow_origin("*").into_handler()
++        }
++    };
+ 
+     let router = Router::new()
+         .hoop(cors)
+         .hoop(Compression::new())
+         .push(
+             Router::with_path("api")
++                // R65: 鉴权 hoop 挂在 api 路由上，覆盖全部 29 个 handler
++                .hoop(auth_hoop)
+                 .push(api::projects::router())
+                 .push(api::hot_updates::router())
+                 .push(api::bugs::router())

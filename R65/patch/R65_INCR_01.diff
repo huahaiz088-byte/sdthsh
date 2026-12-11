@@ -1,0 +1,143 @@
+diff --git a/01_ecupdate_server_rust/src/server.rs b/01_ecupdate_server_rust/src/server.rs
+index ad5309a..0fba726 100644
+--- a/01_ecupdate_server_rust/src/server.rs
++++ b/01_ecupdate_server_rust/src/server.rs
+@@ -305,6 +305,20 @@ pub async fn check_update(
+     data: web::Data<AppState>,
+     req: actix_web::HttpRequest,
+ ) -> HttpResponse {
++    // R65: 项目名白名单。这是**唯一一个匿名可达**、又能把 `project` 送进
++    // `ProjectConfig::load` 的入口 —— 客户端不带令牌，所以它必须自己校验，
++    // 不能指望 admin_gate。R63 漏了这一处（只修了 get_versions 与 validate_download）。
++    //
++    // 结构性修复已放进 `ProjectConfig::config_path()`；这里再挡一次，是为了让
++    // 非法输入返回 400 而不是让下游把 InvalidName 映射成别的状态码。
++    if crate::utils::safe_path::validate_component(&query.project).is_err() {
++        return HttpResponse::BadRequest().json(json!({
++            "error": "非法的 project 参数",
++            "solution": "项目名只能包含字母、数字、下划线、连字符与点号，且不能以点号开头或结尾",
++            "version": "0.0.1"
++        }));
++    }
++
+     let client_ip = get_client_ip(&req).clone();
+     let start_time = std::time::Instant::now();
+ 
+@@ -1294,6 +1308,12 @@ pub async fn cleanup_versions(
+             .await;
+             HttpResponse::Ok().json(response)
+         }
++        // R65: 项目名非法现在会变成 VersionError::NotFound。这个 handler 原来只有
++        // 一个兜底 500，会把「客户端给了坏参数」报成「服务出错」，补一个 NotFound 分支。
++        Err(VersionError::NotFound(msg)) => HttpResponse::NotFound().json(json!({
++            "error": format!("项目不存在: {}", msg),
++            "solution": "请检查项目名是否正确"
++        })),
+         Err(e) => {
+             log_write_with_context(
+                 &format!("CLEANUP_VERSIONS_FAILED project={} error={}", project, e),
+diff --git a/01_ecupdate_server_rust/src/storage/meta/project.rs b/01_ecupdate_server_rust/src/storage/meta/project.rs
+index a0e4476..93bba1d 100644
+--- a/01_ecupdate_server_rust/src/storage/meta/project.rs
++++ b/01_ecupdate_server_rust/src/storage/meta/project.rs
+@@ -12,9 +12,10 @@
+  */
+ 
+ use crate::storage::file::FileStorage;
++use crate::utils::safe_path;
+ use serde::{Deserialize, Serialize};
+ use std::fs;
+-use std::path::Path;
++use std::path::{Path, PathBuf};
+ use thiserror::Error;
+ 
+ #[derive(Error, Debug)]
+@@ -23,13 +24,37 @@ pub enum ProjectConfigError {
+     Io(#[from] std::io::Error),
+     #[error("Deserialization error: {0}")]
+     Deserialize(#[from] serde_json::Error),
++    /// R65: 项目名没通过白名单。以前这个错误不存在，因为**根本没人校验**。
++    #[error("invalid project name: {0}")]
++    InvalidName(String),
+ }
+ 
+ impl ProjectConfig {
+     pub const MAX_VERSIONS: usize = 30;
+ 
++    /// R65: 唯一配置文件路径构造点。
++    ///
++    /// 旧实现是 `base_dir.join(project).with_extension("json")`，`project` 直接来自
++    /// HTTP 参数：绝对路径会让 `join` 丢弃 base_dir，`..` 会穿越，`a`/`a.` 会撞同一个
++    /// 文件。R63 只在 `get_versions` 与 `validate_download` 两个入口补了校验，剩下
++    /// **7 个入口**（`check_update` + 6 个 `VersionManager` 构造点）没补。
++    ///
++    /// 把校验放进构造函数里，19 个调用点一次性收口 —— 和 03 的
++    /// `ProjectPaths::root()` 一个思路：校验写在汇点上，不写在每个调用方。
++    fn config_path(project: &str, base_dir: &Path) -> Result<PathBuf, ProjectConfigError> {
++        safe_path::validate_component(project)
++            .map_err(|e| ProjectConfigError::InvalidName(e.to_string()))?;
++        let p = base_dir.join(project).with_extension("json");
++        if !safe_path::is_lexically_within(base_dir, &p) {
++            return Err(ProjectConfigError::InvalidName(
++                "path escapes base_dir".to_string(),
++            ));
++        }
++        Ok(p)
++    }
++
+     pub fn load(project: &str, base_dir: &Path) -> Result<Self, ProjectConfigError> {
+-        let path = base_dir.join(project).with_extension("json");
++        let path = Self::config_path(project, base_dir)?;
+ 
+         match FileStorage::read_file(&path) {
+             Ok(content) => Ok(serde_json::from_slice(&content)?),
+@@ -38,12 +63,13 @@ impl ProjectConfig {
+     }
+ 
+     pub fn exists(project: &str, base_dir: &Path) -> Result<bool, ProjectConfigError> {
+-        let path = base_dir.join(project).with_extension("json");
++        let path = Self::config_path(project, base_dir)?;
+         Ok(path.exists())
+     }
+ 
+     pub fn save(&self, projects_dir: &Path) -> Result<(), ProjectConfigError> {
+-        let path = projects_dir.join(&self.name).with_extension("json");
++        // R65: `self.name` 来自反序列化结果，同样是不可信输入。
++        let path = Self::config_path(&self.name, projects_dir)?;
+         let content = serde_json::to_vec_pretty(self)?;
+         fs::write(path, content)?;
+         Ok(())
+diff --git a/01_ecupdate_server_rust/src/storage/upload/mod.rs b/01_ecupdate_server_rust/src/storage/upload/mod.rs
+index f39f95f..29d087f 100644
+--- a/01_ecupdate_server_rust/src/storage/upload/mod.rs
++++ b/01_ecupdate_server_rust/src/storage/upload/mod.rs
+@@ -73,6 +73,10 @@ impl From<crate::storage::meta::project::ProjectConfigError> for UploadResult {
+             crate::storage::meta::project::ProjectConfigError::Deserialize(_) => {
+                 UploadResult::InvalidFile
+             }
++            // R65: 新增的「项目名非法」分支。以前这个错误不存在，所以这里没漏 —— 是压根没有。
++            crate::storage::meta::project::ProjectConfigError::InvalidName(msg) => {
++                UploadResult::InvalidInput(format!("项目名非法: {msg}"))
++            }
+         }
+     }
+ }
+diff --git a/01_ecupdate_server_rust/src/storage/version/error.rs b/01_ecupdate_server_rust/src/storage/version/error.rs
+index 550c2df..e530a19 100644
+--- a/01_ecupdate_server_rust/src/storage/version/error.rs
++++ b/01_ecupdate_server_rust/src/storage/version/error.rs
+@@ -50,6 +50,14 @@ impl From<crate::storage::meta::version::MetaError> for VersionError {
+ 
+ impl From<crate::storage::meta::project::ProjectConfigError> for VersionError {
+     fn from(error: crate::storage::meta::project::ProjectConfigError) -> Self {
++        // R65: 「项目名非法」不是服务器故障，是客户端给了坏参数。
++        // 不这么映射的话，它会走 `VersionError::Meta` 的兜底分支变成 500 —— 语义错，
++        // 而且会把「参数校验」和「服务出错」混在同一个状态码里，运维看不出区别。
++        // 映射成 NotFound：这个名字下确实没有项目，且所有 handler 都已经把
++        // NotFound 翻成 404。
++        if let crate::storage::meta::project::ProjectConfigError::InvalidName(ref msg) = error {
++            return VersionError::NotFound(format!("非法项目名: {msg}"));
++        }
+         VersionError::Meta(crate::storage::meta::MetaError::Project(error))
+     }
+ }

@@ -1,0 +1,43 @@
+server_pid=17807 port=18080
+==== 29 个 handler，全部不带令牌 ====
+CASE|GET /api/projects|expect=401|got=401|PASS
+CASE|POST /api/projects|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000|expect=401|got=401|PASS
+CASE|PUT /api/projects/123e4567-e89b-12d3-a456-426614174000|expect=401|got=401|PASS
+CASE|DELETE /api/projects/123e4567-e89b-12d3-a456-426614174000|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/stats|expect=401|got=401|PASS
+CASE|GET /api/dashboard|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/history|expect=401|got=401|PASS
+CASE|POST /api/projects/123e4567-e89b-12d3-a456-426614174000/history|expect=401|got=401|PASS
+CASE|DELETE /api/history/1|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/bugs|expect=401|got=401|PASS
+CASE|POST /api/projects/123e4567-e89b-12d3-a456-426614174000/bugs|expect=401|got=401|PASS
+CASE|PUT /api/bugs/1|expect=401|got=401|PASS
+CASE|DELETE /api/bugs/1|expect=401|got=401|PASS
+CASE|PATCH /api/bugs/1/status|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/bugs/1/download|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/resources|expect=401|got=401|PASS
+CASE|POST /api/projects/123e4567-e89b-12d3-a456-426614174000/resources|expect=401|got=401|PASS
+CASE|PUT /api/projects/123e4567-e89b-12d3-a456-426614174000/resources/1|expect=401|got=401|PASS
+CASE|DELETE /api/projects/123e4567-e89b-12d3-a456-426614174000/resources/1|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/resources/1/download|expect=401|got=401|PASS
+CASE|POST /api/projects/123e4567-e89b-12d3-a456-426614174000/uploads/check|expect=401|got=401|PASS
+CASE|POST /api/projects/123e4567-e89b-12d3-a456-426614174000/uploads|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/updates|expect=401|got=401|PASS
+CASE|PATCH /api/projects/123e4567-e89b-12d3-a456-426614174000/version|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/checks|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/updates/1/download|expect=401|got=401|PASS
+CASE|GET /api/projects/123e4567-e89b-12d3-a456-426614174000/version/1.0.0/download|expect=401|got=401|PASS
+CASE|DELETE /api/projects/123e4567-e89b-12d3-a456-426614174000/updates/1|expect=401|got=401|PASS
+==== 对照：带令牌应放行（不是 401）====
+CASE|GET /api/projects 带令牌|expect=200|got=200|PASS
+CASE|GET /api/dashboard 带令牌|expect=200|got=200|PASS
+==== 对照：EC_ALLOW_ANONYMOUS_READ=1 时 GET 放行、写仍拒 ====
+CASE|GET /api/projects 匿名读开关=1|expect=200|got=200|PASS
+CASE|POST /api/projects 匿名读开关=1|expect=401|got=401|PASS
+==== 服务端日志里的拒绝记录（前 3 条）====
+30
+[2m2026-12-11T15:57:24.023486Z[0m [33m WARN[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:38132 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mGET [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/projects[1m}[0m[2m:[0m [2mec_project_manager_backend[0m[2m:[0m 拒绝未授权请求: GET /api/projects
+[2m2026-12-11T15:57:24.039822Z[0m [33m WARN[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:38146 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mGET [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/projects[1m}[0m[2m:[0m [2mec_project_manager_backend[0m[2m:[0m 拒绝未授权请求: GET /api/projects
+[2m2026-12-11T15:57:24.052976Z[0m [33m WARN[0m [1mRequest[0m[1m{[0m[3mremote_addr[0m[2m=[0msocket://127.0.0.1:38152 [3mversion[0m[2m=[0mHTTP/1.1 [3mmethod[0m[2m=[0mPOST [3mpath[0m[2m=[0mhttp://127.0.0.1:18080/api/projects[1m}[0m[2m:[0m [2mec_project_manager_backend[0m[2m:[0m 拒绝未授权请求: POST /api/projects
+DONE
